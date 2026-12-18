@@ -1,0 +1,11 @@
+# Sensitive trip docs & environment secrets (never commit or push)
+docs/
+.env
+.env.*
+*.local
+
+# Build & dependencies
+node_modules/
+dist/
+.vite/
+.DS_Store

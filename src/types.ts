@@ -1,0 +1,90 @@
+export type TabId = 'itinerary' | 'pack' | 'titipan' | 'dua';
+export type TimezoneLabel = 'WIB' | 'AST';
+export type DressCode = 'Casual' | 'Putih Seragam' | 'Seragam Batik' | 'Ihram #1' | 'Ihram #2';
+
+export type PackingCategory =
+  | 'pre-departure'
+  | 'already-bought'
+  | 'uniforms-ihram'
+  | 'sling-bag'
+  | 'cabin-bag'
+  | 'checked-bag';
+
+export type ArabicFontScale = 'sm' | 'md' | 'lg' | 'xl';
+
+export interface ScheduleItem {
+  id: string;
+  timeLabel: string;
+  tz: TimezoneLabel;
+  title: string;
+  details?: string;
+  dressCode?: DressCode;
+  alertLevel?: 'info' | 'warning';
+  linkedDuaId?: string;
+  isPrepTask?: boolean;
+}
+
+export interface DaySchedule {
+  dayIndex: number;
+  dateIso: string;
+  shortLabel: string;
+  dateLabel: string;
+  title: string;
+  location: string;
+  heroSummary: string;
+  primaryDressCode?: DressCode;
+  keyAlert?: string;
+  items: ScheduleItem[];
+}
+
+export interface PackingItem {
+  id: string;
+  category: PackingCategory;
+  label: string;
+  note?: string;
+  defaultChecked?: boolean;
+  isCustom?: boolean;
+}
+
+export interface TitipanItem {
+  id: string;
+  requester: string;
+  item: string;
+  qty: string;
+  notes?: string;
+  bought: boolean;
+  packed: boolean;
+  createdAt: string;
+}
+
+export interface DuaCard {
+  id: string;
+  moment: string;
+  days: number[];
+  arabic: string;
+  latin: string;
+  basis: string;
+  geminiPrompt: string;
+}
+
+export interface FiqhRuling {
+  id: string;
+  title: string;
+  days: number[];
+  summary: string;
+  practicalFix: string;
+  geminiPrompt: string;
+}
+
+export interface PersistedState {
+  version: 1;
+  checkedPackingIds: string[];
+  customPackingItems: PackingItem[];
+  deletedSeedPackingIds: string[];
+  checkedPrepIds: string[];
+  titipanItems: TitipanItem[];
+  arabicFontScale: ArabicFontScale;
+  tawafLapCount: number;
+  saiLapCount: number;
+  lastUpdated: string;
+}
