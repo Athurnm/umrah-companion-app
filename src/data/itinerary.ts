@@ -8,7 +8,7 @@ export const TRIP_DAYS: DaySchedule[] = [
     dateLabel: 'Sat, Dec 19',
     title: 'Jakarta Transit & Manasik',
     location: 'Jakarta',
-    heroSummary: 'Settle rights with Dara, parents, and colleagues before evening manasik.',
+    heroSummary: 'Settle obligations and ask forgiveness from family and colleagues before evening manasik.',
     primaryDressCode: 'Putih Seragam',
     keyAlert: 'Final briefing at 19:30 WIB (Putih Seragam). Luggage outside door at 03:00 WIB.',
     items: [
@@ -100,7 +100,7 @@ export const TRIP_DAYS: DaySchedule[] = [
     title: 'Madinah & Raudhah',
     location: 'Madinah',
     heroSummary: 'First full day at Masjid an-Nabawi with morning Ziarah & Raudhah permit slot.',
-    keyAlert: 'Keep Nusuk Raudhah permit ready at 09:00 AST. Remind Dara about Glysolid dry-skin care.',
+    keyAlert: 'Keep Nusuk Raudhah permit ready at 09:00 AST. Stay hydrated and use unscented moisturizer for dry desert air.',
     items: [
       {
         id: 'd2-subuh',
@@ -137,9 +137,7 @@ export const TRIP_DAYS: DaySchedule[] = [
         id: 'd2-lunch',
         timeLabel: '13:00 - 14:00',
         tz: 'AST',
-        title: 'Hotel lunch',
-        details: 'Dara Glysolid dry-skin care reminder.',
-        alertLevel: 'info'
+        title: 'Hotel lunch'
       },
       {
         id: 'd2-ashar',
@@ -293,7 +291,7 @@ export const TRIP_DAYS: DaySchedule[] = [
         timeLabel: '19:00',
         tz: 'AST',
         title: 'Check-in Makkah hotel & dinner',
-        details: 'Ihram prohibitions active; hold Dara sleeve/abaya during crowds.',
+        details: 'Ihram prohibitions active; hold your spouse\'s sleeve or bag strap in crowds to protect wudhu.',
         linkedDuaId: 'ruling-tawaf-wudhu'
       },
       {
@@ -495,7 +493,7 @@ export const TRIP_DAYS: DaySchedule[] = [
         timeLabel: '14:30',
         tz: 'AST',
         title: 'Depart to Masjidil Haram for 2nd Umrah',
-        details: 'Optional if Ayah, Bunda, or Dara are fatigued; prioritize health and khusyu\' Tawaf.',
+        details: 'Optional if you or your family are fatigued; prioritize health and khusyu\' Tawaf.',
         alertLevel: 'info',
         linkedDuaId: 'dua-hajar-aswad'
       },
@@ -582,7 +580,7 @@ export const TRIP_DAYS: DaySchedule[] = [
 export const BARAKAH_TIPS: { title: string; detail: string }[] = [
   {
     title: 'Settle Rights Before Boarding',
-    detail: 'Clear obligations and ask forgiveness from Dara, parents, and colleagues before leaving Jakarta.'
+    detail: 'Clear obligations and ask forgiveness from family, parents, and colleagues before leaving Jakarta.'
   },
   {
     title: 'Guard Sleep Windows',
@@ -590,7 +588,7 @@ export const BARAKAH_TIPS: { title: string; detail: string }[] = [
   },
   {
     title: 'Pace the 2nd Umrah',
-    detail: 'Dec 26 Umrah is optional; prioritize health and khusyu\' Tawaf sunnah if Ayah, Bunda, or Dara are tired.'
+    detail: 'Dec 26 Umrah is optional; prioritize health and khusyu\' Tawaf sunnah if you or your travel companions are tired.'
   },
   {
     title: 'Phone Quiet Mode',

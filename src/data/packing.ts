@@ -2,7 +2,7 @@ import type { PackingCategory, PackingItem } from '../types';
 
 export const PACKING_CATEGORIES: { id: PackingCategory; label: string }[] = [
   { id: 'pre-departure', label: 'Pre-Departure' },
-  { id: 'already-bought', label: 'On Hand' },
+  { id: 'already-bought', label: 'Essentials' },
   { id: 'uniforms-ihram', label: 'Uniforms & Ihram' },
   { id: 'sling-bag', label: 'Sling Bag' },
   { id: 'cabin-bag', label: 'Cabin Bag' },
@@ -21,7 +21,7 @@ export const SEED_PACKING_ITEMS: PackingItem[] = [
     id: 'pre-install-esim',
     category: 'pre-departure',
     label: 'Install Saudi 5G eSIM over Wi-Fi; keep data OFF until landing',
-    note: 'Confirm data/eSIM plans for Dara and family too.'
+    note: 'Confirm data/eSIM plans for travel companions too.'
   },
   {
     id: 'pre-nusuk-rawdah',
@@ -29,15 +29,15 @@ export const SEED_PACKING_ITEMS: PackingItem[] = [
     label: 'Confirm Nusuk accounts & Mon Dec 21 Rawdah permits for all travelers'
   },
   {
-    id: 'pre-jago-sar',
+    id: 'pre-bank-card-sar',
     category: 'pre-departure',
-    label: 'Check Bank Jago international settings & prepare 100-300 SAR small notes',
+    label: 'Check current bank card international settings & prepare 100-300 SAR small notes',
     note: '5/10/20 SAR notes for tipping, water, and discreet sedekah.'
   },
   {
     id: 'pre-unscented-sep',
     category: 'pre-departure',
-    label: 'Inspect Kahf Hajj & Umrah kit + Glysolid labels; separate unscented items for Ihram'
+    label: 'Inspect personal Hajj & Umrah toiletries; separate unscented items for Ihram'
   },
   {
     id: 'pre-offline-apps',
@@ -52,12 +52,7 @@ export const SEED_PACKING_ITEMS: PackingItem[] = [
   {
     id: 'pre-family-pnr',
     category: 'pre-departure',
-    label: 'Verify separate outbound & return booking refs for Dara, Athar & family + JED terminal'
-  },
-  {
-    id: 'pre-passport-spelling',
-    category: 'pre-departure',
-    label: 'Verify sibling surname spelling on outbound flight ticket matches passport'
+    label: 'Verify outbound & return flight booking refs + JED terminal'
   },
   {
     id: 'pre-hotels-train',
@@ -65,37 +60,32 @@ export const SEED_PACKING_ITEMS: PackingItem[] = [
     label: 'Confirm Madinah/Makkah hotel assignment, rooming list & Wed Dec 23 Haramain train luggage truck'
   },
 
-  // Already Bought / On Hand (defaultChecked: true)
+  // Essentials
   {
-    id: 'bought-kahf-kit',
+    id: 'essentials-unscented-kit',
     category: 'already-bought',
-    label: 'Kahf Hajj & Umrah Package',
-    defaultChecked: true
+    label: 'Unscented Hajj & Umrah toiletries kit'
   },
   {
     id: 'bought-scissors-clipper',
     category: 'already-bought',
     label: 'Folding stainless scissors + nail clipper kit',
-    note: 'Checked bag only for flights.',
-    defaultChecked: true
+    note: 'Checked bag only for flights.'
   },
   {
     id: 'bought-type-g',
     category: 'already-bought',
-    label: 'Type G 3-pin Saudi travel adapter',
-    defaultChecked: true
+    label: 'Type G 3-pin Saudi travel adapter'
   },
   {
     id: 'bought-esim',
     category: 'already-bought',
-    label: 'Saudi 5G eSIM (5GB / 10 days)',
-    defaultChecked: true
+    label: 'Saudi 5G eSIM (5GB / 10 days)'
   },
   {
     id: 'bought-icv',
     category: 'already-bought',
-    label: 'Electronic ICV vaccine certificate',
-    defaultChecked: true
+    label: 'Electronic ICV vaccine certificate'
   },
 
   // Uniforms & Ihram Rotation
@@ -199,7 +189,7 @@ export const SEED_PACKING_ITEMS: PackingItem[] = [
   {
     id: 'checked-care-kit',
     category: 'checked-bag',
-    label: 'Kahf Hajj & Umrah kit + Glysolid + sunscreen + blister plasters + surgical masks'
+    label: 'Unscented moisturizer + sunscreen + blister plasters + surgical masks'
   },
   {
     id: 'checked-laundry-tote',

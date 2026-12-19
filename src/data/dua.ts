@@ -25,12 +25,12 @@ export const FIQH_RULINGS: FiqhRuling[] = [
   },
   {
     id: 'ruling-tawaf-wudhu',
-    title: 'Tawaf Wudhu with Wife (Dara)',
+    title: 'Tawaf Wudhu with Spouse',
     days: [4, 7],
     summary:
       'Direct skin-to-skin contact between husband and wife breaks wudhu in the relied-upon Mazhab Syafi\'i view (QS An-Nisa\': 43).',
     practicalFix:
-      'Hold Dara\'s sleeve, abaya fabric, or sling strap during crowded circuits so skin does not touch.',
+      'Hold your spouse\'s sleeve, fabric, or sling strap during crowded circuits so skin does not touch.',
     geminiPrompt:
       'According to Mazhab Syafi\'i fiqh, explain the ruling on skin-to-skin contact between husband and wife during Tawaf, what breaks wudhu, and practical preventative solutions in Masjidil Haram crowds.'
   },
