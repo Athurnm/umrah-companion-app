@@ -51,10 +51,28 @@ body {
   outline-offset: 2px;
 }
 
+@font-face {
+  font-family: "Digital Khatt V2";
+  src: url("/fonts/DigitalKhattV2.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 .arabic-text {
-  font-family: "Noto Naskh Arabic", "Geeza Pro", "Traditional Arabic", serif;
-  line-height: 2.05;
+  font-family: "Digital Khatt V2", "Noto Naskh Arabic", "Geeza Pro", serif;
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 2.28;
+  word-spacing: 0.08em;
   direction: rtl;
+  text-align: right;
+  max-width: 36ch;
+  margin-inline: auto;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
 }
 
 dialog:modal {
@@ -86,13 +104,71 @@ dialog::backdrop {
   display: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+@keyframes dzikr-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes dzikr-mote-rise {
+  0% {
+    transform: translate(-50%, 6px) scale(0.86);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -26px) scale(1.04);
+    opacity: 0;
+  }
+}
+
+@keyframes dzikr-complete-sweep {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(1.015);
+    opacity: 0.96;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.dzikr-ripple-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 70%);
+  opacity: 0;
+}
+
+.dzikr-mote {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dzikr-ripple-ring {
+    animation: dzikr-ripple 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .dzikr-mote {
+    animation: dzikr-mote-rise 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .dzikr-card-complete {
+    animation: dzikr-complete-sweep 680ms cubic-bezier(0.22, 1, 0.36, 1) 1;
   }
 }

@@ -1,21 +1,36 @@
 import { useEffect, useState } from 'react';
-import { ArrowCounterClockwise, Check, Copy, Minus, Plus } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwise,
+  Check,
+  Copy,
+  Minus,
+  MoonStars,
+  Plus,
+  SunHorizon
+} from '@phosphor-icons/react';
 import { DUA_CARDS, FIQH_RULINGS, RUKUN_UMRAH, WAJIB_UMRAH_SUMMARY } from '../data/dua';
+import { ALMATSURAT_ITEMS, MORNING_EVENING_ITEMS, SHALAWAT_ITEMS } from '../data/dzikr';
 import type { ArabicFontScale } from '../types';
 import { copyTextWithFallback } from '../utils/clipboard';
+import type { AstPeriod } from '../utils/clock';
+import { DzikrCounterCard } from './DzikrCounterCard';
 import { ModalDialog } from './ModalDialog';
 
 type DuaSection = 'dua' | 'rulings' | 'rukun';
+type DuaSubFilter = 'umrah' | 'almatsurat' | 'morning-evening' | 'shalawat';
 
 const FONT_PX_MAP: Record<ArabicFontScale, number> = {
-  sm: 20,
-  md: 24,
-  lg: 28,
-  xl: 32
+  sm: 22,
+  md: 26,
+  lg: 31,
+  xl: 36
 };
 
 interface DuaTabProps {
+  travelerName: string;
   activeDayIndex: number;
+  astPeriod: AstPeriod;
+  astTimeLabel: string;
   arabicFontScale: ArabicFontScale;
   onStepFont: (delta: -1 | 1) => void;
   tawafLapCount: number;
@@ -24,12 +39,19 @@ interface DuaTabProps {
   onResetTawaf: () => void;
   onIncrementSai: () => void;
   onResetSai: () => void;
+  dzikrCounts: Record<string, number>;
+  onIncrementDzikr: (id: string, targetCount: number | null) => void;
+  onResetDzikr: (id: string) => void;
+  onResetDzikrGroup: (ids: string[]) => void;
   highlightId: string | null;
   onClearHighlight: () => void;
 }
 
 export function DuaTab({
+  travelerName,
   activeDayIndex,
+  astPeriod,
+  astTimeLabel,
   arabicFontScale,
   onStepFont,
   tawafLapCount,
@@ -38,10 +60,15 @@ export function DuaTab({
   onResetTawaf,
   onIncrementSai,
   onResetSai,
+  dzikrCounts,
+  onIncrementDzikr,
+  onResetDzikr,
+  onResetDzikrGroup,
   highlightId,
   onClearHighlight
 }: DuaTabProps) {
   const [section, setSection] = useState<DuaSection>('dua');
+  const [duaSubFilter, setDuaSubFilter] = useState<DuaSubFilter>('umrah');
   const [dayFilter, setDayFilter] = useState<'all' | 'today'>('all');
   const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
   const [fallbackPrompt, setFallbackPrompt] = useState<string | null>(null);
@@ -50,6 +77,9 @@ export function DuaTab({
     if (!highlightId) return;
     const isRuling = FIQH_RULINGS.some((r) => r.id === highlightId);
     setSection(isRuling ? 'rulings' : 'dua');
+    if (!isRuling) {
+      setDuaSubFilter('umrah');
+    }
     setDayFilter('all');
 
     const timer = setTimeout(() => {
@@ -92,13 +122,25 @@ export function DuaTab({
       ? FIQH_RULINGS.filter((r) => r.days.includes(activeDayIndex))
       : FIQH_RULINGS;
 
+  const activeMorningEveningItems = MORNING_EVENING_ITEMS.filter(
+    (item) => item.period === astPeriod
+  );
+
+  const almatsuratDoneCount = ALMATSURAT_ITEMS.filter(
+    (item) => item.targetCount !== null && (dzikrCounts[item.id] ?? 0) >= item.targetCount
+  ).length;
+
+  const morningEveningDoneCount = activeMorningEveningItems.filter(
+    (item) => item.targetCount !== null && (dzikrCounts[item.id] ?? 0) >= item.targetCount
+  ).length;
+
   const arabicPx = FONT_PX_MAP[arabicFontScale];
 
   return (
     <div className="space-y-3">
       <header className="pt-1">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
-          MAZHAB SYAFI&apos;I · OFFLINE
+          {travelerName ? `${travelerName} · ` : ''}MAZHAB SYAFI&apos;I · OFFLINE
         </p>
         <div className="mt-0.5 flex items-center justify-between gap-3">
           <h1 className="text-[28px] font-bold leading-tight tracking-tight">
@@ -233,7 +275,80 @@ export function DuaTab({
           })}
         </div>
 
-        {section !== 'rukun' && (
+        {section === 'dua' && (
+          <div className="space-y-2">
+            <div
+              role="group"
+              aria-label="Du'a categories"
+              className="no-scrollbar flex gap-2 overflow-x-auto py-0.5"
+            >
+              {(
+                [
+                  { id: 'umrah', label: "Umrah Du'a" },
+                  { id: 'almatsurat', label: "Al-Ma'tsurat" },
+                  {
+                    id: 'morning-evening',
+                    label: astPeriod === 'morning' ? "Morning Du'a" : "Evening Du'a"
+                  },
+                  { id: 'shalawat', label: 'Shalawat' }
+                ] as { id: DuaSubFilter; label: string }[]
+              ).map((opt) => {
+                const active = duaSubFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDuaSubFilter(opt.id)}
+                    aria-pressed={active}
+                    className="flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full border px-3.5 text-[12px] font-bold transition-colors"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--color-primary)'
+                        : 'var(--color-surface-card)',
+                      borderColor: active ? 'var(--color-primary)' : 'var(--color-border)',
+                      color: active ? 'var(--color-on-primary)' : 'var(--color-foreground)'
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {duaSubFilter === 'umrah' && (
+              <div className="flex gap-2">
+                {(
+                  [
+                    { id: 'all', label: 'All Days' },
+                    { id: 'today', label: 'Selected Day' }
+                  ] as const
+                ).map((opt) => {
+                  const active = dayFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDayFilter(opt.id)}
+                      aria-pressed={active}
+                      className="min-h-[40px] cursor-pointer rounded-full border px-3.5 text-[12px] font-bold transition-colors"
+                      style={{
+                        backgroundColor: active
+                          ? 'var(--color-secondary)'
+                          : 'var(--color-surface-card)',
+                        borderColor: active ? 'var(--color-primary)' : 'var(--color-border)',
+                        color: 'var(--color-foreground)'
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === 'rulings' && (
           <div className="flex gap-2">
             {(
               [
@@ -266,7 +381,7 @@ export function DuaTab({
       </div>
 
       {/* Section Content */}
-      {section === 'dua' && (
+      {section === 'dua' && duaSubFilter === 'umrah' && (
         <section className="space-y-3" aria-label="Essential Du'a cards">
           {visibleDuas.length === 0 ? (
             <div
@@ -320,7 +435,7 @@ export function DuaTab({
                       lang="ar"
                       dir="rtl"
                       style={{ fontSize: `${arabicPx}px` }}
-                      className="arabic-text font-semibold text-[var(--color-foreground)]"
+                      className="arabic-text text-[var(--color-foreground)]"
                     >
                       {card.arabic}
                     </p>
@@ -354,6 +469,125 @@ export function DuaTab({
               );
             })
           )}
+        </section>
+      )}
+
+      {section === 'dua' && duaSubFilter === 'almatsurat' && (
+        <section className="space-y-3" aria-label="Al-Ma'tsurat daily remembrance">
+          <div className="flex items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[12px] font-bold text-[var(--color-foreground)]">
+                Al-Ma&apos;tsurat · {astPeriod === 'morning' ? 'Morning' : 'Evening'} (AST)
+              </p>
+              <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-[var(--color-foreground-muted)]">
+                {almatsuratDoneCount} / {ALMATSURAT_ITEMS.length} completed today ({astTimeLabel} AST)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onResetDzikrGroup(ALMATSURAT_ITEMS.map((i) => i.id))}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)] active:opacity-80"
+            >
+              <ArrowCounterClockwise size={14} weight="bold" aria-hidden="true" />
+              Reset All
+            </button>
+          </div>
+
+          {ALMATSURAT_ITEMS.map((item) => (
+            <DzikrCounterCard
+              key={item.id}
+              item={item}
+              astPeriod={astPeriod}
+              count={dzikrCounts[item.id] ?? 0}
+              arabicPx={arabicPx}
+              onIncrement={() => onIncrementDzikr(item.id, item.targetCount)}
+              onReset={() => onResetDzikr(item.id)}
+            />
+          ))}
+        </section>
+      )}
+
+      {section === 'dua' && duaSubFilter === 'morning-evening' && (
+        <section
+          className="space-y-3"
+          aria-label={astPeriod === 'morning' ? "Morning Du'a" : "Evening Du'a"}
+        >
+          <div className="flex items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-primary-subtle)] text-[var(--color-primary)]">
+                {astPeriod === 'morning' ? (
+                  <SunHorizon size={18} weight="duotone" aria-hidden="true" />
+                ) : (
+                  <MoonStars size={18} weight="duotone" aria-hidden="true" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[12px] font-bold text-[var(--color-foreground)]">
+                  {astPeriod === 'morning'
+                    ? 'Morning Window (04:00 - 15:00 AST)'
+                    : 'Evening Window (15:00 - 04:00 AST)'}
+                </p>
+                <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-[var(--color-foreground-muted)]">
+                  AST {astTimeLabel} · {morningEveningDoneCount} / {activeMorningEveningItems.length} completed
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onResetDzikrGroup(activeMorningEveningItems.map((i) => i.id))}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)] active:opacity-80"
+            >
+              <ArrowCounterClockwise size={14} weight="bold" aria-hidden="true" />
+              Reset All
+            </button>
+          </div>
+
+          {activeMorningEveningItems.map((item) => (
+            <DzikrCounterCard
+              key={item.id}
+              item={item}
+              astPeriod={astPeriod}
+              count={dzikrCounts[item.id] ?? 0}
+              arabicPx={arabicPx}
+              onIncrement={() => onIncrementDzikr(item.id, item.targetCount)}
+              onReset={() => onResetDzikr(item.id)}
+            />
+          ))}
+        </section>
+      )}
+
+      {section === 'dua' && duaSubFilter === 'shalawat' && (
+        <section className="space-y-3" aria-label="Complete Shalawat collection">
+          <div className="flex items-center justify-between gap-3 rounded-[20px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[12px] font-bold text-[var(--color-foreground)]">
+                Complete Shalawat Collection
+              </p>
+              <p className="mt-0.5 text-[11px] font-semibold text-[var(--color-foreground-muted)]">
+                {SHALAWAT_ITEMS.length} authentic &amp; classical forms, tap freely anytime
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onResetDzikrGroup(SHALAWAT_ITEMS.map((i) => i.id))}
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)] active:opacity-80"
+            >
+              <ArrowCounterClockwise size={14} weight="bold" aria-hidden="true" />
+              Reset All
+            </button>
+          </div>
+
+          {SHALAWAT_ITEMS.map((item) => (
+            <DzikrCounterCard
+              key={item.id}
+              item={item}
+              astPeriod={astPeriod}
+              count={dzikrCounts[item.id] ?? 0}
+              arabicPx={arabicPx}
+              onIncrement={() => onIncrementDzikr(item.id, item.targetCount)}
+              onReset={() => onResetDzikr(item.id)}
+            />
+          ))}
         </section>
       )}
 

@@ -76,8 +76,26 @@ export interface FiqhRuling {
   geminiPrompt: string;
 }
 
+export type DzikrCategory = 'almatsurat' | 'morning-evening' | 'shalawat';
+
+export interface DzikrItem {
+  id: string;
+  category: DzikrCategory;
+  title: string;
+  period?: 'morning' | 'evening' | 'both';
+  arabic: string;
+  eveningArabic?: string;
+  latin: string;
+  eveningLatin?: string;
+  translation: string;
+  basis: string;
+  targetCount: number | null;
+}
+
 export interface PersistedState {
   version: 1;
+  travelerName: string;
+  onboardingCompleted: boolean;
   checkedPackingIds: string[];
   customPackingItems: PackingItem[];
   deletedSeedPackingIds: string[];
@@ -86,5 +104,7 @@ export interface PersistedState {
   arabicFontScale: ArabicFontScale;
   tawafLapCount: number;
   saiLapCount: number;
+  dzikrCounts: Record<string, number>;
+  dzikrDateIso: string;
   lastUpdated: string;
 }

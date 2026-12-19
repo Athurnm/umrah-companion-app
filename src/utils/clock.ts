@@ -14,6 +14,21 @@ export function formatDualClock(nowMs: number): { wib: string; ast: string } {
   };
 }
 
+export type AstPeriod = 'morning' | 'evening';
+
+export function getAstHour(nowMs: number = Date.now()): number {
+  return new Date(nowMs + 3 * 3600_000).getUTCHours();
+}
+
+export function getAstPeriod(nowMs: number = Date.now()): AstPeriod {
+  const astHour = getAstHour(nowMs);
+  return astHour >= 4 && astHour < 15 ? 'morning' : 'evening';
+}
+
+export function getAstDateIso(nowMs: number = Date.now()): string {
+  return formatOffsetDateIso(nowMs, 3);
+}
+
 function formatOffsetDateIso(nowMs: number, offsetHours: number): string {
   const shifted = new Date(nowMs + offsetHours * 3600_000);
   const y = shifted.getUTCFullYear();

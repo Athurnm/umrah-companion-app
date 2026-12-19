@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SEED_PACKING_ITEMS } from '../data/packing';
 import type { ArabicFontScale, PackingCategory, PersistedState, TitipanItem } from '../types';
+import { getAstDateIso } from '../utils/clock';
 
 export const STORAGE_KEY = 'umrah_pwa_v1';
 
@@ -10,9 +11,22 @@ const DEFAULT_CHECKED_PACKING_IDS = SEED_PACKING_ITEMS.filter((item) => item.def
 
 const FONT_SCALES: ArabicFontScale[] = ['sm', 'md', 'lg', 'xl'];
 
+function normalizeDzikrCounts(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+      result[k] = Math.floor(v);
+    }
+  }
+  return result;
+}
+
 function createDefaultState(): PersistedState {
   return {
     version: 1,
+    travelerName: '',
+    onboardingCompleted: false,
     checkedPackingIds: [...DEFAULT_CHECKED_PACKING_IDS],
     customPackingItems: [],
     deletedSeedPackingIds: [],
@@ -21,7 +35,32 @@ function createDefaultState(): PersistedState {
     arabicFontScale: 'md',
     tawafLapCount: 0,
     saiLapCount: 0,
+    dzikrCounts: {},
+    dzikrDateIso: getAstDateIso(),
     lastUpdated: new Date().toISOString()
+  };
+}
+
+function normalizePersistedState(parsed: PersistedState): PersistedState {
+  const todayAst = getAstDateIso();
+  const savedDate = typeof parsed.dzikrDateIso === 'string' ? parsed.dzikrDateIso : todayAst;
+  const isSameDay = savedDate === todayAst;
+  return {
+    ...createDefaultState(),
+    ...parsed,
+    travelerName: typeof parsed.travelerName === 'string' ? parsed.travelerName : '',
+    onboardingCompleted:
+      typeof parsed.onboardingCompleted === 'boolean' ? parsed.onboardingCompleted : false,
+    deletedSeedPackingIds: Array.isArray(parsed.deletedSeedPackingIds)
+      ? parsed.deletedSeedPackingIds
+      : [],
+    tawafLapCount: typeof parsed.tawafLapCount === 'number' ? parsed.tawafLapCount : 0,
+    saiLapCount: typeof parsed.saiLapCount === 'number' ? parsed.saiLapCount : 0,
+    arabicFontScale: FONT_SCALES.includes(parsed.arabicFontScale)
+      ? parsed.arabicFontScale
+      : 'md',
+    dzikrCounts: isSameDay ? normalizeDzikrCounts(parsed.dzikrCounts) : {},
+    dzikrDateIso: todayAst
   };
 }
 
@@ -46,18 +85,7 @@ function loadInitialState(): PersistedState {
     }
     const parsed: unknown = JSON.parse(raw);
     if (isValidPersistedState(parsed)) {
-      return {
-        ...createDefaultState(),
-        ...parsed,
-        deletedSeedPackingIds: Array.isArray(parsed.deletedSeedPackingIds)
-          ? parsed.deletedSeedPackingIds
-          : [],
-        tawafLapCount: typeof parsed.tawafLapCount === 'number' ? parsed.tawafLapCount : 0,
-        saiLapCount: typeof parsed.saiLapCount === 'number' ? parsed.saiLapCount : 0,
-        arabicFontScale: FONT_SCALES.includes(parsed.arabicFontScale)
-          ? parsed.arabicFontScale
-          : 'md'
-      };
+      return normalizePersistedState(parsed);
     }
   } catch {
     // Corrupted storage falls back safely without crashing app
@@ -264,6 +292,66 @@ export function useAppState() {
     updateState((prev) => ({ ...prev, saiLapCount: 0 }));
   }, [updateState]);
 
+  const setTravelerName = useCallback(
+    (name: string) => {
+      updateState((prev) => ({ ...prev, travelerName: name.trim() }));
+    },
+    [updateState]
+  );
+
+  const completeOnboarding = useCallback(
+    (name: string) => {
+      updateState((prev) => ({
+        ...prev,
+        travelerName: name.trim(),
+        onboardingCompleted: true
+      }));
+    },
+    [updateState]
+  );
+
+  const incrementDzikr = useCallback(
+    (id: string, targetCount: number | null) => {
+      updateState((prev) => {
+        const todayAst = getAstDateIso();
+        const baseCounts = prev.dzikrDateIso === todayAst ? prev.dzikrCounts : {};
+        const current = baseCounts[id] ?? 0;
+        if (targetCount !== null && current >= targetCount) {
+          return prev;
+        }
+        return {
+          ...prev,
+          dzikrDateIso: todayAst,
+          dzikrCounts: { ...baseCounts, [id]: current + 1 }
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const resetDzikr = useCallback(
+    (id: string) => {
+      updateState((prev) => ({
+        ...prev,
+        dzikrCounts: { ...prev.dzikrCounts, [id]: 0 }
+      }));
+    },
+    [updateState]
+  );
+
+  const resetDzikrGroup = useCallback(
+    (ids: string[]) => {
+      updateState((prev) => {
+        const nextCounts = { ...prev.dzikrCounts };
+        for (const id of ids) {
+          nextCounts[id] = 0;
+        }
+        return { ...prev, dzikrCounts: nextCounts };
+      });
+    },
+    [updateState]
+  );
+
   const exportJson = useCallback(() => JSON.stringify(state, null, 2), [state]);
 
   const importJson = useCallback(
@@ -274,16 +362,7 @@ export function useAppState() {
           return { ok: false, error: 'Invalid backup schema. Expected version 1 JSON exported from this app.' };
         }
         const normalized: PersistedState = {
-          ...createDefaultState(),
-          ...parsed,
-          deletedSeedPackingIds: Array.isArray(parsed.deletedSeedPackingIds)
-            ? parsed.deletedSeedPackingIds
-            : [],
-          tawafLapCount: typeof parsed.tawafLapCount === 'number' ? parsed.tawafLapCount : 0,
-          saiLapCount: typeof parsed.saiLapCount === 'number' ? parsed.saiLapCount : 0,
-          arabicFontScale: FONT_SCALES.includes(parsed.arabicFontScale)
-            ? parsed.arabicFontScale
-            : 'md',
+          ...normalizePersistedState(parsed),
           lastUpdated: new Date().toISOString()
         };
         persistSync(normalized);
@@ -312,6 +391,11 @@ export function useAppState() {
     resetTawaf,
     incrementSai,
     resetSai,
+    setTravelerName,
+    completeOnboarding,
+    incrementDzikr,
+    resetDzikr,
+    resetDzikrGroup,
     exportJson,
     importJson
   };
