@@ -58,9 +58,9 @@ Zero external CDN font calls (`fonts.googleapis.com` is forbidden so the app nev
   - `Numeric Hero`: `36-40px` extrabold/black, `leading-none`, `tabular-nums` (stat bento numerals)
 
 ### 3.2 Arabic Du'a Script (Offline-First RTL)
-- **Font Family:** Self-hosted `Noto Naskh Arabic` WOFF2 subset (precached by Workbox), falling back to `'Geeza Pro', 'Noto Naskh Arabic', serif`.
-- **Attributes:** Always set `dir="rtl"` and `lang="ar"`, `line-height: 2.05`, and crisp vowel-mark (*harakat*) clearance.
-- **User Scaler (`A- / A+`):** 4 persisted steps (`sm: 20px`, `md: 24px`, `lg: 28px`, `xl: 32px`), default `md (24px)`.
+- **Font Family:** Self-hosted `Digital Khatt V2` OpenType (SIL OFL, precached by Workbox), falling back to `'Noto Naskh Arabic', 'Geeza Pro', serif`.
+- **Attributes:** Always set `dir="rtl"` and `lang="ar"`, true calligraphic weight `400` (`font-synthesis: none`), `line-height: 2.28`, `word-spacing: 0.08em`, `max-width: 36ch` centered for readable RTL line width, and crisp vowel-mark (*harakat*) clearance.
+- **User Scaler (`A- / A+`):** 4 persisted steps (`sm: 22px`, `md: 26px`, `lg: 31px`, `xl: 36px`), default `md (26px)`.
 
 ---
 
