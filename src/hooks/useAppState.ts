@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { SEED_PACKING_ITEMS } from '../data/packing';
-import type { ArabicFontScale, PackingCategory, PersistedState, TitipanItem } from '../types';
+import type {
+  ArabicFontScale,
+  DuaTitipanItem,
+  PackingCategory,
+  PersistedState,
+  TitipanItem
+} from '../types';
 import { getAstDateIso } from '../utils/clock';
 
 export const STORAGE_KEY = 'umrah_pwa_v1';
@@ -22,6 +28,28 @@ function normalizeDzikrCounts(raw: unknown): Record<string, number> {
   return result;
 }
 
+function normalizeDuaTitipanItems(raw: unknown): DuaTitipanItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+    .map((entry) => ({
+      id: typeof entry.id === 'string' ? entry.id : `dua-titipan-${Date.now()}`,
+      requester: typeof entry.requester === 'string' ? entry.requester : '',
+      duaText: typeof entry.duaText === 'string' ? entry.duaText : '',
+      notes: typeof entry.notes === 'string' && entry.notes.trim() ? entry.notes : undefined,
+      prayed: entry.prayed === true,
+      prayedCount:
+        typeof entry.prayedCount === 'number' && Number.isFinite(entry.prayedCount) && entry.prayedCount >= 0
+          ? Math.floor(entry.prayedCount)
+          : entry.prayed === true
+            ? 1
+            : 0,
+      createdAt:
+        typeof entry.createdAt === 'string' ? entry.createdAt : new Date().toISOString()
+    }))
+    .filter((entry) => entry.requester.length > 0 && entry.duaText.length > 0);
+}
+
 function createDefaultState(): PersistedState {
   return {
     version: 1,
@@ -32,6 +60,7 @@ function createDefaultState(): PersistedState {
     deletedSeedPackingIds: [],
     checkedPrepIds: [],
     titipanItems: [],
+    duaTitipanItems: [],
     arabicFontScale: 'md',
     tawafLapCount: 0,
     saiLapCount: 0,
@@ -59,6 +88,7 @@ function normalizePersistedState(parsed: PersistedState): PersistedState {
     arabicFontScale: FONT_SCALES.includes(parsed.arabicFontScale)
       ? parsed.arabicFontScale
       : 'md',
+    duaTitipanItems: normalizeDuaTitipanItems(parsed.duaTitipanItems),
     dzikrCounts: isSameDay ? normalizeDzikrCounts(parsed.dzikrCounts) : {},
     dzikrDateIso: todayAst
   };
@@ -259,6 +289,90 @@ export function useAppState() {
     [updateState]
   );
 
+  const addDuaTitipanItem = useCallback(
+    (input: { requester: string; duaText: string; notes?: string }) => {
+      const req = input.requester.trim();
+      const text = input.duaText.trim();
+      if (!req || !text) return;
+      const newEntry: DuaTitipanItem = {
+        id: `dua-titipan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        requester: req,
+        duaText: text,
+        notes: input.notes?.trim() || undefined,
+        prayed: false,
+        prayedCount: 0,
+        createdAt: new Date().toISOString()
+      };
+      updateState((prev) => ({
+        ...prev,
+        duaTitipanItems: [newEntry, ...prev.duaTitipanItems]
+      }));
+    },
+    [updateState]
+  );
+
+  const editDuaTitipanItem = useCallback(
+    (id: string, input: { requester: string; duaText: string; notes?: string }) => {
+      const req = input.requester.trim();
+      const text = input.duaText.trim();
+      if (!req || !text) return;
+      updateState((prev) => ({
+        ...prev,
+        duaTitipanItems: prev.duaTitipanItems.map((entry) =>
+          entry.id === id
+            ? {
+                ...entry,
+                requester: req,
+                duaText: text,
+                notes: input.notes?.trim() || undefined
+              }
+            : entry
+        )
+      }));
+    },
+    [updateState]
+  );
+
+  const toggleDuaTitipanPrayed = useCallback(
+    (id: string) => {
+      updateState((prev) => ({
+        ...prev,
+        duaTitipanItems: prev.duaTitipanItems.map((entry) => {
+          if (entry.id !== id) return entry;
+          const nextPrayed = !entry.prayed;
+          return {
+            ...entry,
+            prayed: nextPrayed,
+            prayedCount: nextPrayed
+              ? entry.prayedCount + 1
+              : Math.max(0, entry.prayedCount - 1)
+          };
+        })
+      }));
+    },
+    [updateState]
+  );
+
+  const resetAllDuaTitipanChecks = useCallback(() => {
+    updateState((prev) => ({
+      ...prev,
+      duaTitipanItems: prev.duaTitipanItems.map((entry) => ({
+        ...entry,
+        prayed: false
+      }))
+    }));
+  }, [updateState]);
+
+  const deleteDuaTitipanItem = useCallback(
+    (id: string) => {
+      updateState((prev) => ({
+        ...prev,
+        duaTitipanItems: prev.duaTitipanItems.filter((entry) => entry.id !== id)
+      }));
+    },
+    [updateState]
+  );
+
   const stepArabicFont = useCallback(
     (delta: -1 | 1) => {
       updateState((prev) => {
@@ -386,6 +500,11 @@ export function useAppState() {
     toggleTitipanBought,
     toggleTitipanPacked,
     deleteTitipanItem,
+    addDuaTitipanItem,
+    editDuaTitipanItem,
+    toggleDuaTitipanPrayed,
+    resetAllDuaTitipanChecks,
+    deleteDuaTitipanItem,
     stepArabicFont,
     incrementTawaf,
     resetTawaf,

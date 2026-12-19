@@ -57,6 +57,16 @@ export interface TitipanItem {
   createdAt: string;
 }
 
+export interface DuaTitipanItem {
+  id: string;
+  requester: string;
+  duaText: string;
+  notes?: string;
+  prayed: boolean;
+  prayedCount: number;
+  createdAt: string;
+}
+
 export interface DuaCard {
   id: string;
   moment: string;
@@ -101,6 +111,7 @@ export interface PersistedState {
   deletedSeedPackingIds: string[];
   checkedPrepIds: string[];
   titipanItems: TitipanItem[];
+  duaTitipanItems: DuaTitipanItem[];
   arabicFontScale: ArabicFontScale;
   tawafLapCount: number;
   saiLapCount: number;

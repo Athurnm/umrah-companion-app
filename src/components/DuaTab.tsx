@@ -10,14 +10,15 @@ import {
 } from '@phosphor-icons/react';
 import { DUA_CARDS, FIQH_RULINGS, RUKUN_UMRAH, WAJIB_UMRAH_SUMMARY } from '../data/dua';
 import { ALMATSURAT_ITEMS, MORNING_EVENING_ITEMS, SHALAWAT_ITEMS } from '../data/dzikr';
-import type { ArabicFontScale } from '../types';
+import type { ArabicFontScale, DuaTitipanItem } from '../types';
 import { copyTextWithFallback } from '../utils/clipboard';
 import type { AstPeriod } from '../utils/clock';
+import { DuaTitipanSection } from './DuaTitipanSection';
 import { DzikrCounterCard } from './DzikrCounterCard';
 import { ModalDialog } from './ModalDialog';
 
 type DuaSection = 'dua' | 'rulings' | 'rukun';
-type DuaSubFilter = 'umrah' | 'almatsurat' | 'morning-evening' | 'shalawat';
+type DuaSubFilter = 'umrah' | 'almatsurat' | 'morning-evening' | 'shalawat' | 'titipan';
 
 const FONT_PX_MAP: Record<ArabicFontScale, number> = {
   sm: 22,
@@ -43,6 +44,15 @@ interface DuaTabProps {
   onIncrementDzikr: (id: string, targetCount: number | null) => void;
   onResetDzikr: (id: string) => void;
   onResetDzikrGroup: (ids: string[]) => void;
+  duaTitipanItems: DuaTitipanItem[];
+  onAddDuaTitipan: (input: { requester: string; duaText: string; notes?: string }) => void;
+  onEditDuaTitipan: (
+    id: string,
+    input: { requester: string; duaText: string; notes?: string }
+  ) => void;
+  onToggleDuaTitipanPrayed: (id: string) => void;
+  onResetAllDuaTitipanChecks: () => void;
+  onDeleteDuaTitipan: (id: string) => void;
   highlightId: string | null;
   onClearHighlight: () => void;
 }
@@ -64,6 +74,12 @@ export function DuaTab({
   onIncrementDzikr,
   onResetDzikr,
   onResetDzikrGroup,
+  duaTitipanItems,
+  onAddDuaTitipan,
+  onEditDuaTitipan,
+  onToggleDuaTitipanPrayed,
+  onResetAllDuaTitipanChecks,
+  onDeleteDuaTitipan,
   highlightId,
   onClearHighlight
 }: DuaTabProps) {
@@ -290,7 +306,8 @@ export function DuaTab({
                     id: 'morning-evening',
                     label: astPeriod === 'morning' ? "Morning Du'a" : "Evening Du'a"
                   },
-                  { id: 'shalawat', label: 'Shalawat' }
+                  { id: 'shalawat', label: 'Shalawat' },
+                  { id: 'titipan', label: "Du'a Titipan" }
                 ] as { id: DuaSubFilter; label: string }[]
               ).map((opt) => {
                 const active = duaSubFilter === opt.id;
@@ -588,6 +605,19 @@ export function DuaTab({
               onReset={() => onResetDzikr(item.id)}
             />
           ))}
+        </section>
+      )}
+
+      {section === 'dua' && duaSubFilter === 'titipan' && (
+        <section aria-label="Du'a titipan from home">
+          <DuaTitipanSection
+            items={duaTitipanItems}
+            onAdd={onAddDuaTitipan}
+            onEdit={onEditDuaTitipan}
+            onTogglePrayed={onToggleDuaTitipanPrayed}
+            onResetAllChecks={onResetAllDuaTitipanChecks}
+            onDelete={onDeleteDuaTitipan}
+          />
         </section>
       )}
 

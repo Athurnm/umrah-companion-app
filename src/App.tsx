@@ -46,6 +46,11 @@ export function App() {
     toggleTitipanBought,
     toggleTitipanPacked,
     deleteTitipanItem,
+    addDuaTitipanItem,
+    editDuaTitipanItem,
+    toggleDuaTitipanPrayed,
+    resetAllDuaTitipanChecks,
+    deleteDuaTitipanItem,
     stepArabicFont,
     incrementTawaf,
     resetTawaf,
@@ -310,6 +315,12 @@ export function App() {
               onToggleBought={toggleTitipanBought}
               onTogglePacked={toggleTitipanPacked}
               onDelete={deleteTitipanItem}
+              duaItems={state.duaTitipanItems}
+              onAddDua={addDuaTitipanItem}
+              onEditDua={editDuaTitipanItem}
+              onToggleDuaPrayed={toggleDuaTitipanPrayed}
+              onResetAllDuaChecks={resetAllDuaTitipanChecks}
+              onDeleteDua={deleteDuaTitipanItem}
             />
           )}
 
@@ -331,6 +342,12 @@ export function App() {
               onIncrementDzikr={incrementDzikr}
               onResetDzikr={resetDzikr}
               onResetDzikrGroup={resetDzikrGroup}
+              duaTitipanItems={state.duaTitipanItems}
+              onAddDuaTitipan={addDuaTitipanItem}
+              onEditDuaTitipan={editDuaTitipanItem}
+              onToggleDuaTitipanPrayed={toggleDuaTitipanPrayed}
+              onResetAllDuaTitipanChecks={resetAllDuaTitipanChecks}
+              onDeleteDuaTitipan={deleteDuaTitipanItem}
               highlightId={highlightDuaId}
               onClearHighlight={handleClearHighlight}
             />

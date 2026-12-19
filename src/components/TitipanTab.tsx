@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Check, Package, PencilSimple, Plus, ShoppingBag, Trash } from '@phosphor-icons/react';
-import type { TitipanItem } from '../types';
+import type { DuaTitipanItem, TitipanItem } from '../types';
+import { DuaTitipanSection } from './DuaTitipanSection';
 import { ModalDialog } from './ModalDialog';
 
+type TitipanMode = 'oleh-oleh' | 'dua-titipan';
 type TitipanFilter = 'all' | 'to-buy' | 'to-pack' | 'done';
 
 interface TitipanTabProps {
@@ -13,6 +15,12 @@ interface TitipanTabProps {
   onToggleBought: (id: string) => void;
   onTogglePacked: (id: string) => void;
   onDelete: (id: string) => void;
+  duaItems: DuaTitipanItem[];
+  onAddDua: (input: { requester: string; duaText: string; notes?: string }) => void;
+  onEditDua: (id: string, input: { requester: string; duaText: string; notes?: string }) => void;
+  onToggleDuaPrayed: (id: string) => void;
+  onResetAllDuaChecks: () => void;
+  onDeleteDua: (id: string) => void;
 }
 
 export function TitipanTab({
@@ -22,8 +30,15 @@ export function TitipanTab({
   onEdit,
   onToggleBought,
   onTogglePacked,
-  onDelete
+  onDelete,
+  duaItems,
+  onAddDua,
+  onEditDua,
+  onToggleDuaPrayed,
+  onResetAllDuaChecks,
+  onDeleteDua
 }: TitipanTabProps) {
+  const [mode, setMode] = useState<TitipanMode>('oleh-oleh');
   const [filter, setFilter] = useState<TitipanFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -82,13 +97,57 @@ export function TitipanTab({
     <div className="space-y-3">
       <header className="pt-1">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
-          {travelerName ? `${travelerName} · ` : ''}OLEH-OLEH &amp; REQUESTS
+          {travelerName ? `${travelerName} · ` : ''}
+          {mode === 'oleh-oleh' ? 'OLEH-OLEH & REQUESTS' : 'PRAYER REQUESTS FROM HOME'}
         </p>
         <h1 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight">
           Titipan
         </h1>
       </header>
 
+      {/* Mode Switcher: Oleh-Oleh vs Du'a Titipan */}
+      <div
+        role="tablist"
+        aria-label="Titipan type"
+        className="grid grid-cols-2 gap-1.5 rounded-[16px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
+      >
+        {(
+          [
+            { id: 'oleh-oleh', label: `Oleh-Oleh (${items.length})` },
+            { id: 'dua-titipan', label: `Du'a Titipan (${duaItems.length})` }
+          ] as { id: TitipanMode; label: string }[]
+        ).map((tab) => {
+          const active = mode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMode(tab.id)}
+              className="min-h-[44px] cursor-pointer rounded-[12px] px-3 text-[12px] font-bold tabular-nums transition-colors"
+              style={{
+                backgroundColor: active ? 'var(--color-primary)' : 'transparent',
+                color: active ? 'var(--color-on-primary)' : 'var(--color-foreground)'
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {mode === 'dua-titipan' ? (
+        <DuaTitipanSection
+          items={duaItems}
+          onAdd={onAddDua}
+          onEdit={onEditDua}
+          onTogglePrayed={onToggleDuaPrayed}
+          onResetAllChecks={onResetAllDuaChecks}
+          onDelete={onDeleteDua}
+        />
+      ) : (
+        <>
       {/* 2-Column Bento Stat Pair (Rhythm Variation per R-05) */}
       <section className="grid grid-cols-2 gap-3">
         <div className="rounded-[28px] bg-[var(--color-warning-subtle)] p-4">
@@ -413,6 +472,8 @@ export function TitipanTab({
           </button>
         </form>
       </ModalDialog>
+        </>
+      )}
     </div>
   );
 }
