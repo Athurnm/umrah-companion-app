@@ -198,6 +198,32 @@ export function useAppState() {
     [updateState]
   );
 
+  const addBulkCustomPacking = useCallback(
+    (entries: Array<{ category: PackingCategory; label: string; note?: string }>) => {
+      const valid = entries
+        .map((entry) => ({
+          category: entry.category,
+          label: entry.label.trim(),
+          note: entry.note?.trim() || undefined
+        }))
+        .filter((entry) => entry.label.length > 0);
+      if (valid.length === 0) return;
+      const now = Date.now();
+      const newItems = valid.map((entry, idx) => ({
+        id: `custom-pack-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        category: entry.category,
+        label: entry.label,
+        note: entry.note,
+        isCustom: true
+      }));
+      updateState((prev) => ({
+        ...prev,
+        customPackingItems: [...prev.customPackingItems, ...newItems]
+      }));
+    },
+    [updateState]
+  );
+
   const removeCustomPackingItem = useCallback(
     (id: string) => {
       updateState((prev) => ({
@@ -227,6 +253,37 @@ export function useAppState() {
       updateState((prev) => ({
         ...prev,
         titipanItems: [newEntry, ...prev.titipanItems]
+      }));
+    },
+    [updateState]
+  );
+
+  const addBulkTitipan = useCallback(
+    (entries: Array<{ requester: string; item: string; qty: string; notes?: string }>) => {
+      const valid = entries
+        .map((entry) => ({
+          requester: entry.requester.trim(),
+          item: entry.item.trim(),
+          qty: entry.qty.trim() || '1',
+          notes: entry.notes?.trim() || undefined
+        }))
+        .filter((entry) => entry.requester.length > 0 && entry.item.length > 0);
+      if (valid.length === 0) return;
+      const now = Date.now();
+      const createdAt = new Date(now).toISOString();
+      const newEntries: TitipanItem[] = valid.map((entry, idx) => ({
+        id: `titipan-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        requester: entry.requester,
+        item: entry.item,
+        qty: entry.qty,
+        notes: entry.notes,
+        bought: false,
+        packed: false,
+        createdAt
+      }));
+      updateState((prev) => ({
+        ...prev,
+        titipanItems: [...newEntries, ...prev.titipanItems]
       }));
     },
     [updateState]
@@ -306,6 +363,35 @@ export function useAppState() {
       updateState((prev) => ({
         ...prev,
         duaTitipanItems: [newEntry, ...prev.duaTitipanItems]
+      }));
+    },
+    [updateState]
+  );
+
+  const addBulkDuaTitipan = useCallback(
+    (entries: Array<{ requester: string; duaText: string; notes?: string }>) => {
+      const valid = entries
+        .map((entry) => ({
+          requester: entry.requester.trim(),
+          duaText: entry.duaText.trim(),
+          notes: entry.notes?.trim() || undefined
+        }))
+        .filter((entry) => entry.requester.length > 0 && entry.duaText.length > 0);
+      if (valid.length === 0) return;
+      const now = Date.now();
+      const createdAt = new Date(now).toISOString();
+      const newEntries: DuaTitipanItem[] = valid.map((entry, idx) => ({
+        id: `dua-titipan-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        requester: entry.requester,
+        duaText: entry.duaText,
+        notes: entry.notes,
+        prayed: false,
+        prayedCount: 0,
+        createdAt
+      }));
+      updateState((prev) => ({
+        ...prev,
+        duaTitipanItems: [...newEntries, ...prev.duaTitipanItems]
       }));
     },
     [updateState]
@@ -494,13 +580,16 @@ export function useAppState() {
     togglePrepTask,
     togglePackingItem,
     addCustomPackingItem,
+    addBulkCustomPacking,
     removeCustomPackingItem,
     addTitipanItem,
+    addBulkTitipan,
     editTitipanItem,
     toggleTitipanBought,
     toggleTitipanPacked,
     deleteTitipanItem,
     addDuaTitipanItem,
+    addBulkDuaTitipan,
     editDuaTitipanItem,
     toggleDuaTitipanPrayed,
     resetAllDuaTitipanChecks,

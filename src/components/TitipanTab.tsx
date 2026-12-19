@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Package, PencilSimple, Plus, ShoppingBag, Trash } from '@phosphor-icons/react';
+import { Check, ClipboardText, Package, PencilSimple, Plus, ShoppingBag, Trash } from '@phosphor-icons/react';
 import type { DuaTitipanItem, TitipanItem } from '../types';
 import { DuaTitipanSection } from './DuaTitipanSection';
 import { ModalDialog } from './ModalDialog';
@@ -21,6 +21,8 @@ interface TitipanTabProps {
   onToggleDuaPrayed: (id: string) => void;
   onResetAllDuaChecks: () => void;
   onDeleteDua: (id: string) => void;
+  onOpenBulkImportOlehOleh: () => void;
+  onOpenBulkImportDuaTitipan: () => void;
 }
 
 export function TitipanTab({
@@ -36,7 +38,9 @@ export function TitipanTab({
   onEditDua,
   onToggleDuaPrayed,
   onResetAllDuaChecks,
-  onDeleteDua
+  onDeleteDua,
+  onOpenBulkImportOlehOleh,
+  onOpenBulkImportDuaTitipan
 }: TitipanTabProps) {
   const [mode, setMode] = useState<TitipanMode>('oleh-oleh');
   const [filter, setFilter] = useState<TitipanFilter>('all');
@@ -145,6 +149,7 @@ export function TitipanTab({
           onTogglePrayed={onToggleDuaPrayed}
           onResetAllChecks={onResetAllDuaChecks}
           onDelete={onDeleteDua}
+          onOpenBulkImport={onOpenBulkImportDuaTitipan}
         />
       ) : (
         <>
@@ -176,14 +181,25 @@ export function TitipanTab({
       </section>
 
       {/* Primary Action CTA (12px radius) */}
-      <button
-        type="button"
-        onClick={openAddModal}
-        className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[var(--color-primary)] px-4 text-[14px] font-bold text-[var(--color-on-primary)] transition-opacity active:opacity-85"
-      >
-        <Plus size={18} weight="bold" aria-hidden="true" />
-        Add Titipan Request
-      </button>
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[var(--color-primary)] px-4 text-[14px] font-bold text-[var(--color-on-primary)] transition-opacity active:opacity-85"
+        >
+          <Plus size={18} weight="bold" aria-hidden="true" />
+          Add Titipan Request
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenBulkImportOlehOleh}
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 text-[13px] font-bold text-[var(--color-foreground)] transition-opacity active:opacity-80"
+        >
+          <ClipboardText size={17} weight="bold" aria-hidden="true" />
+          Paste from Notes (Bulk Import)
+        </button>
+      </div>
 
       {/* Status Filter Chips */}
       <section aria-label="Filter titipan status">

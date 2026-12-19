@@ -2,11 +2,23 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowCounterClockwise,
   Check,
+  ClipboardText,
+  Eye,
+  ListBullets,
+  ListNumbers,
   PencilSimple,
   Plus,
+  TextB,
   Trash
 } from '@phosphor-icons/react';
 import type { DuaTitipanItem } from '../types';
+import {
+  applyBoldFormat,
+  applyBulletList,
+  applyNumberedList,
+  RichDuaText,
+  type TextEditResult
+} from '../utils/richText';
 import { ModalDialog } from './ModalDialog';
 
 type DuaTitipanFilter = 'all' | 'to-pray' | 'done';
@@ -18,6 +30,7 @@ interface DuaTitipanSectionProps {
   onTogglePrayed: (id: string) => void;
   onResetAllChecks: () => void;
   onDelete: (id: string) => void;
+  onOpenBulkImport?: () => void;
 }
 
 export function DuaTitipanSection({
@@ -26,7 +39,8 @@ export function DuaTitipanSection({
   onEdit,
   onTogglePrayed,
   onResetAllChecks,
-  onDelete
+  onDelete,
+  onOpenBulkImport
 }: DuaTitipanSectionProps) {
   const [filter, setFilter] = useState<DuaTitipanFilter>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -34,10 +48,12 @@ export function DuaTitipanSection({
   const [requester, setRequester] = useState('');
   const [duaText, setDuaText] = useState('');
   const [notes, setNotes] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState(false);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const duaTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     return () => {
@@ -61,6 +77,7 @@ export function DuaTitipanSection({
     setRequester('');
     setDuaText('');
     setNotes('');
+    setShowPreview(false);
     setFormError('');
     setModalOpen(true);
   };
@@ -70,8 +87,22 @@ export function DuaTitipanSection({
     setRequester(entry.requester);
     setDuaText(entry.duaText);
     setNotes(entry.notes ?? '');
+    setShowPreview(false);
     setFormError('');
     setModalOpen(true);
+  };
+
+  const applyFormat = (formatter: (el: HTMLTextAreaElement, val: string) => TextEditResult) => {
+    const el = duaTextareaRef.current;
+    if (!el) return;
+    setShowPreview(false);
+    const result = formatter(el, duaText);
+    setDuaText(result.value);
+    setFormError('');
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(result.selectionStart, result.selectionEnd);
+    });
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -152,6 +183,17 @@ export function DuaTitipanSection({
             Reset Checks
           </button>
         </div>
+
+        {onOpenBulkImport && (
+          <button
+            type="button"
+            onClick={onOpenBulkImport}
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 text-[13px] font-bold text-[var(--color-foreground)] transition-opacity active:opacity-80"
+          >
+            <ClipboardText size={17} weight="bold" aria-hidden="true" />
+            Paste from Notes (Bulk Import)
+          </button>
+        )}
 
         {resetNotice && (
           <p
@@ -289,9 +331,7 @@ export function DuaTitipanSection({
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 whitespace-pre-line text-[13px] font-medium leading-relaxed text-[var(--color-foreground)]">
-                      {entry.duaText}
-                    </p>
+                    <RichDuaText text={entry.duaText} className="mt-1" />
                     {entry.notes && (
                       <p className="mt-1 text-[12px] font-medium text-[var(--color-foreground-muted)]">
                         {entry.notes}
@@ -387,17 +427,82 @@ export function DuaTitipanSection({
             >
               Du&apos;a Request
             </label>
-            <textarea
-              id="dua-titipan-text"
-              rows={3}
-              value={duaText}
-              onChange={(e) => {
-                setDuaText(e.target.value);
-                setFormError('');
-              }}
-              placeholder="Write the prayer request from home..."
-              className="w-full rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3 text-[13px] font-medium leading-relaxed text-[var(--color-foreground)]"
-            />
+
+            {/* Rich Formatting Toolbar */}
+            <div
+              role="toolbar"
+              aria-label="Formatting options"
+              className="mb-1.5 flex items-center justify-between gap-1 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
+            >
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => applyFormat(applyBoldFormat)}
+                  aria-label="Format bold"
+                  title="Bold (**text**)"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)] active:opacity-75"
+                >
+                  <TextB size={18} weight="bold" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyFormat(applyBulletList)}
+                  aria-label="Format bullet list"
+                  title="Bullet list (- item)"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)] active:opacity-75"
+                >
+                  <ListBullets size={18} weight="bold" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyFormat(applyNumberedList)}
+                  aria-label="Format numbered list"
+                  title="Numbered list (1. item)"
+                  className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] text-[var(--color-foreground)] hover:bg-[var(--color-surface-muted)] active:opacity-75"
+                >
+                  <ListNumbers size={18} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowPreview((v) => !v)}
+                aria-pressed={showPreview}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[10px] px-3 text-[12px] font-bold transition-colors"
+                style={{
+                  backgroundColor: showPreview ? 'var(--color-secondary)' : 'transparent',
+                  color: showPreview ? 'var(--color-primary)' : 'var(--color-foreground-muted)'
+                }}
+              >
+                <Eye size={16} weight="bold" aria-hidden="true" />
+                {showPreview ? 'Edit' : 'Preview'}
+              </button>
+            </div>
+
+            {showPreview ? (
+              <div className="min-h-[112px] rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3">
+                {duaText.trim() ? (
+                  <RichDuaText text={duaText} />
+                ) : (
+                  <p className="text-[12px] font-medium text-[var(--color-foreground-muted)]">
+                    Nothing to preview yet.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <textarea
+                ref={duaTextareaRef}
+                id="dua-titipan-text"
+                rows={4}
+                value={duaText}
+                onChange={(e) => {
+                  setDuaText(e.target.value);
+                  setFormError('');
+                }}
+                placeholder="Write the prayer request from home... Use **bold**, - bullets, or 1. numbered items."
+                className="w-full rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3 text-[13px] font-medium leading-relaxed text-[var(--color-foreground)]"
+              />
+            )}
           </div>
 
           <div>

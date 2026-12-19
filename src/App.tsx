@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DeviceMobile, DownloadSimple, FloppyDisk, Moon, Sun, X } from '@phosphor-icons/react';
 import { BackupModal } from './components/BackupModal';
+import { BulkImportModal } from './components/BulkImportModal';
 import { DuaTab } from './components/DuaTab';
 import { FloatingNav } from './components/FloatingNav';
 import { InstallGuideContent } from './components/InstallGuideContent';
@@ -10,7 +11,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { PackingTab } from './components/PackingTab';
 import { TitipanTab } from './components/TitipanTab';
 import { useAppState } from './hooks/useAppState';
-import type { TabId } from './types';
+import type { BulkParseTarget, TabId } from './types';
 import { formatDualClock, getAstPeriod, getDefaultTripDayIndex } from './utils/clock';
 import {
   detectInstallPlatform,
@@ -40,13 +41,16 @@ export function App() {
     togglePrepTask,
     togglePackingItem,
     addCustomPackingItem,
+    addBulkCustomPacking,
     removeCustomPackingItem,
     addTitipanItem,
+    addBulkTitipan,
     editTitipanItem,
     toggleTitipanBought,
     toggleTitipanPacked,
     deleteTitipanItem,
     addDuaTitipanItem,
+    addBulkDuaTitipan,
     editDuaTitipanItem,
     toggleDuaTitipanPrayed,
     resetAllDuaTitipanChecks,
@@ -71,6 +75,7 @@ export function App() {
   );
   const [highlightDuaId, setHighlightDuaId] = useState<string | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [bulkImportTarget, setBulkImportTarget] = useState<BulkParseTarget | null>(null);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [scheme, setScheme] = useState<ColorScheme>(() => getResolvedScheme());
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -303,6 +308,7 @@ export function App() {
               onToggleItem={togglePackingItem}
               onAddCustomItem={addCustomPackingItem}
               onRemoveCustomItem={removeCustomPackingItem}
+              onOpenBulkImport={() => setBulkImportTarget('packing')}
             />
           )}
 
@@ -321,6 +327,8 @@ export function App() {
               onToggleDuaPrayed={toggleDuaTitipanPrayed}
               onResetAllDuaChecks={resetAllDuaTitipanChecks}
               onDeleteDua={deleteDuaTitipanItem}
+              onOpenBulkImportOlehOleh={() => setBulkImportTarget('oleh-oleh')}
+              onOpenBulkImportDuaTitipan={() => setBulkImportTarget('dua-titipan')}
             />
           )}
 
@@ -348,6 +356,7 @@ export function App() {
               onToggleDuaTitipanPrayed={toggleDuaTitipanPrayed}
               onResetAllDuaTitipanChecks={resetAllDuaTitipanChecks}
               onDeleteDuaTitipan={deleteDuaTitipanItem}
+              onOpenBulkImportDuaTitipan={() => setBulkImportTarget('dua-titipan')}
               highlightId={highlightDuaId}
               onClearHighlight={handleClearHighlight}
             />
@@ -366,6 +375,15 @@ export function App() {
         onOpenInstallGuide={() => setInstallGuideOpen(true)}
         exportJson={exportJson}
         importJson={importJson}
+      />
+
+      <BulkImportModal
+        open={bulkImportTarget !== null}
+        initialTarget={bulkImportTarget ?? 'auto'}
+        onClose={() => setBulkImportTarget(null)}
+        onSaveDuaTitipan={addBulkDuaTitipan}
+        onSaveTitipan={addBulkTitipan}
+        onSavePacking={addBulkCustomPacking}
       />
 
       <ModalDialog

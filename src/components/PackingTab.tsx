@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Plus, Trash } from '@phosphor-icons/react';
+import { Check, ClipboardText, Plus, Trash } from '@phosphor-icons/react';
 import { PACKING_CATEGORIES, SEED_PACKING_ITEMS } from '../data/packing';
 import type { PackingCategory, PackingItem } from '../types';
 
@@ -10,6 +10,7 @@ interface PackingTabProps {
   onToggleItem: (id: string) => void;
   onAddCustomItem: (category: PackingCategory, label: string, note?: string) => void;
   onRemoveCustomItem: (id: string) => void;
+  onOpenBulkImport: () => void;
 }
 
 export function PackingTab({
@@ -18,7 +19,8 @@ export function PackingTab({
   customItems,
   onToggleItem,
   onAddCustomItem,
-  onRemoveCustomItem
+  onRemoveCustomItem,
+  onOpenBulkImport
 }: PackingTabProps) {
   const [selectedCategory, setSelectedCategory] = useState<'all' | PackingCategory>('all');
   const [hideChecked, setHideChecked] = useState(false);
@@ -309,6 +311,15 @@ export function PackingTab({
           >
             <Plus size={18} weight="bold" aria-hidden="true" />
             Add to Checklist
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenBulkImport}
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 text-[13px] font-bold text-[var(--color-foreground)] transition-opacity active:opacity-80"
+          >
+            <ClipboardText size={17} weight="bold" aria-hidden="true" />
+            Paste from Notes (Bulk Import)
           </button>
         </form>
       </section>

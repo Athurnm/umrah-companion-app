@@ -1,0 +1,539 @@
+import { useEffect, useState } from 'react';
+import { Check, ClipboardText, CircleNotch, WarningCircle, WifiSlash } from '@phosphor-icons/react';
+import { PACKING_CATEGORIES } from '../data/packing';
+import type {
+  BulkParseResult,
+  BulkParseTarget,
+  PackingCategory
+} from '../types';
+import { ModalDialog } from './ModalDialog';
+
+interface EditableDuaRow {
+  key: string;
+  include: boolean;
+  requester: string;
+  duaText: string;
+  notes: string;
+}
+
+interface EditableTitipanRow {
+  key: string;
+  include: boolean;
+  requester: string;
+  item: string;
+  qty: string;
+  notes: string;
+}
+
+interface EditablePackingRow {
+  key: string;
+  include: boolean;
+  category: PackingCategory;
+  label: string;
+  note: string;
+}
+
+interface BulkImportModalProps {
+  open: boolean;
+  initialTarget: BulkParseTarget;
+  onClose: () => void;
+  onSaveDuaTitipan: (entries: Array<{ requester: string; duaText: string; notes?: string }>) => void;
+  onSaveTitipan: (
+    entries: Array<{ requester: string; item: string; qty: string; notes?: string }>
+  ) => void;
+  onSavePacking: (
+    entries: Array<{ category: PackingCategory; label: string; note?: string }>
+  ) => void;
+}
+
+const TARGET_OPTIONS: Array<{ id: BulkParseTarget; label: string }> = [
+  { id: 'auto', label: 'Auto-detect All' },
+  { id: 'dua-titipan', label: "Du'a Titipan" },
+  { id: 'oleh-oleh', label: 'Oleh-Oleh' },
+  { id: 'packing', label: 'Packing' }
+];
+
+export function BulkImportModal({
+  open,
+  initialTarget,
+  onClose,
+  onSaveDuaTitipan,
+  onSaveTitipan,
+  onSavePacking
+}: BulkImportModalProps) {
+  const [target, setTarget] = useState<BulkParseTarget>(initialTarget);
+  const [rawText, setRawText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [hasParsed, setHasParsed] = useState(false);
+  const [duaRows, setDuaRows] = useState<EditableDuaRow[]>([]);
+  const [titipanRows, setTitipanRows] = useState<EditableTitipanRow[]>([]);
+  const [packingRows, setPackingRows] = useState<EditablePackingRow[]>([]);
+  const [savedSummary, setSavedSummary] = useState('');
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+
+  useEffect(() => {
+    if (open) {
+      setTarget(initialTarget);
+      setErrorMsg('');
+      setSavedSummary('');
+      setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
+    }
+  }, [open, initialTarget]);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const totalSelected =
+    duaRows.filter((r) => r.include && r.duaText.trim() && r.requester.trim()).length +
+    titipanRows.filter((r) => r.include && r.item.trim() && r.requester.trim()).length +
+    packingRows.filter((r) => r.include && r.label.trim()).length;
+
+  const totalFound = duaRows.length + titipanRows.length + packingRows.length;
+
+  const handleParse = async () => {
+    const trimmed = rawText.trim();
+    if (!trimmed) {
+      setErrorMsg('Paste your notes first before extracting items.');
+      return;
+    }
+    if (!isOnline) {
+      setErrorMsg('You are offline. Reconnect to parse notes via RouterPlex.');
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg('');
+    setSavedSummary('');
+
+    try {
+      const res = await fetch('/api/parse-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: trimmed, target })
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<BulkParseResult> & {
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setErrorMsg(data.error || `Parsing failed (HTTP ${res.status}).`);
+        return;
+      }
+
+      const stamp = Date.now();
+      setDuaRows(
+        (Array.isArray(data.duaTitipan) ? data.duaTitipan : []).map((d, i) => ({
+          key: `pd-${stamp}-${i}`,
+          include: true,
+          requester: d.requester ?? '',
+          duaText: d.duaText ?? '',
+          notes: d.notes ?? ''
+        }))
+      );
+      setTitipanRows(
+        (Array.isArray(data.titipan) ? data.titipan : []).map((t, i) => ({
+          key: `pt-${stamp}-${i}`,
+          include: true,
+          requester: t.requester ?? '',
+          item: t.item ?? '',
+          qty: t.qty || '1',
+          notes: t.notes ?? ''
+        }))
+      );
+      setPackingRows(
+        (Array.isArray(data.packing) ? data.packing : []).map((p, i) => ({
+          key: `pp-${stamp}-${i}`,
+          include: true,
+          category: p.category,
+          label: p.label ?? '',
+          note: p.note ?? ''
+        }))
+      );
+      setHasParsed(true);
+    } catch {
+      setErrorMsg('Could not reach the server. Check your connection and retry.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveSelected = () => {
+    const duaToSave = duaRows
+      .filter((r) => r.include && r.requester.trim() && r.duaText.trim())
+      .map((r) => ({ requester: r.requester, duaText: r.duaText, notes: r.notes || undefined }));
+
+    const titipanToSave = titipanRows
+      .filter((r) => r.include && r.requester.trim() && r.item.trim())
+      .map((r) => ({
+        requester: r.requester,
+        item: r.item,
+        qty: r.qty || '1',
+        notes: r.notes || undefined
+      }));
+
+    const packingToSave = packingRows
+      .filter((r) => r.include && r.label.trim())
+      .map((r) => ({ category: r.category, label: r.label, note: r.note || undefined }));
+
+    if (duaToSave.length > 0) onSaveDuaTitipan(duaToSave);
+    if (titipanToSave.length > 0) onSaveTitipan(titipanToSave);
+    if (packingToSave.length > 0) onSavePacking(packingToSave);
+
+    const parts: string[] = [];
+    if (duaToSave.length > 0) parts.push(`${duaToSave.length} du'a`);
+    if (titipanToSave.length > 0) parts.push(`${titipanToSave.length} oleh-oleh`);
+    if (packingToSave.length > 0) parts.push(`${packingToSave.length} packing`);
+
+    setSavedSummary(`Saved ${parts.join(', ')} to your local list.`);
+    setRawText('');
+    setDuaRows([]);
+    setTitipanRows([]);
+    setPackingRows([]);
+    setHasParsed(false);
+    setTimeout(() => {
+      onClose();
+    }, 900);
+  };
+
+  return (
+    <ModalDialog open={open} title="Import from Notes" onClose={onClose}>
+      <div className="space-y-3.5">
+        {!isOnline && (
+          <div className="flex items-start gap-2 rounded-[12px] bg-[var(--color-warning-subtle)] p-3 text-[12px] font-semibold text-[var(--color-foreground)]">
+            <WifiSlash size={18} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
+            <span>You are currently offline. Note extraction requires internet access.</span>
+          </div>
+        )}
+
+        <div>
+          <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+            Extract Mode
+          </span>
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto py-0.5" role="group" aria-label="Import target type">
+            {TARGET_OPTIONS.map((opt) => {
+              const active = target === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTarget(opt.id)}
+                  aria-pressed={active}
+                  className="min-h-[40px] shrink-0 cursor-pointer rounded-full border px-3 text-[12px] font-bold transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--color-primary)' : 'var(--color-surface-card)',
+                    borderColor: active ? 'var(--color-primary)' : 'var(--color-border)',
+                    color: active ? 'var(--color-on-primary)' : 'var(--color-foreground)'
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="bulk-import-textarea"
+            className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]"
+          >
+            Paste Notes (Indonesian or English)
+          </label>
+          <textarea
+            id="bulk-import-textarea"
+            rows={5}
+            value={rawText}
+            onChange={(e) => {
+              setRawText(e.target.value);
+              setErrorMsg('');
+            }}
+            placeholder={
+              'Example:\nTitip doa Mama: 1. Sehat selalu 2. Dimudahkan rezeki\nOleh-oleh: Pak Budi - 2 kotak kurma Ajwa\nPacking: bawa peniti cadangan di tas kabin'
+            }
+            className="w-full rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3 text-[13px] font-medium leading-relaxed text-[var(--color-foreground)]"
+          />
+          <p className="mt-1 text-[11px] font-medium text-[var(--color-foreground-muted)]">
+            Nothing is saved automatically. You will review and edit every item before adding it.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleParse()}
+          disabled={loading || !isOnline}
+          className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[var(--color-primary)] px-4 text-[14px] font-bold text-[var(--color-on-primary)] transition-opacity active:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {loading ? (
+            <>
+              <CircleNotch size={18} weight="bold" aria-hidden="true" className="animate-spin" />
+              Parsing notes...
+            </>
+          ) : (
+            <>
+              <ClipboardText size={18} weight="bold" aria-hidden="true" />
+              Parse Notes
+            </>
+          )}
+        </button>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-[12px] bg-[var(--color-warning-subtle)] p-3 text-[12px] font-semibold text-[var(--color-foreground)]"
+          >
+            <WarningCircle size={18} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {savedSummary && (
+          <p
+            role="status"
+            className="flex items-center gap-2 rounded-[12px] bg-[var(--color-success-subtle)] p-3 text-[12px] font-bold text-[var(--color-primary)]"
+          >
+            <Check size={16} weight="bold" aria-hidden="true" />
+            {savedSummary}
+          </p>
+        )}
+
+        {hasParsed && totalFound === 0 && !errorMsg && (
+          <div className="rounded-[16px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4 text-center text-[12px] font-semibold text-[var(--color-foreground-muted)]">
+            No matching items were found for this mode. Try switching to Auto-detect All or pasting more detail.
+          </div>
+        )}
+
+        {totalFound > 0 && (
+          <div className="space-y-3 border-t border-[var(--color-border)] pt-3">
+            <h2 className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+              Review Extracted Items ({totalSelected} selected)
+            </h2>
+
+            {duaRows.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                  Du&apos;a Titipan ({duaRows.length})
+                </p>
+                {duaRows.map((row, idx) => (
+                  <div
+                    key={row.key}
+                    className="space-y-2 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3"
+                  >
+                    <label className="flex min-h-[32px] cursor-pointer items-center gap-2 text-[12px] font-bold text-[var(--color-foreground)]">
+                      <input
+                        type="checkbox"
+                        checked={row.include}
+                        onChange={(e) =>
+                          setDuaRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, include: e.target.checked } : r))
+                          )
+                        }
+                        className="h-4 w-4 accent-[var(--color-primary)]"
+                      />
+                      Include this du&apos;a request
+                    </label>
+                    <input
+                      type="text"
+                      aria-label="Du'a sender name"
+                      value={row.requester}
+                      onChange={(e) =>
+                        setDuaRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, requester: e.target.value } : r))
+                        )
+                      }
+                      placeholder="From"
+                      className="min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)]"
+                    />
+                    <textarea
+                      rows={3}
+                      aria-label="Du'a text"
+                      value={row.duaText}
+                      onChange={(e) =>
+                        setDuaRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, duaText: e.target.value } : r))
+                        )
+                      }
+                      className="w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-2.5 text-[12px] font-medium text-[var(--color-foreground)]"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {titipanRows.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                  Oleh-Oleh ({titipanRows.length})
+                </p>
+                {titipanRows.map((row, idx) => (
+                  <div
+                    key={row.key}
+                    className="space-y-2 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3"
+                  >
+                    <label className="flex min-h-[32px] cursor-pointer items-center gap-2 text-[12px] font-bold text-[var(--color-foreground)]">
+                      <input
+                        type="checkbox"
+                        checked={row.include}
+                        onChange={(e) =>
+                          setTitipanRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, include: e.target.checked } : r))
+                          )
+                        }
+                        className="h-4 w-4 accent-[var(--color-primary)]"
+                      />
+                      Include this oleh-oleh
+                    </label>
+                    <input
+                      type="text"
+                      aria-label="Oleh-oleh requester"
+                      value={row.requester}
+                      onChange={(e) =>
+                        setTitipanRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, requester: e.target.value } : r))
+                        )
+                      }
+                      placeholder="Requester"
+                      className="min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)]"
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        aria-label="Oleh-oleh item name"
+                        value={row.item}
+                        onChange={(e) =>
+                          setTitipanRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, item: e.target.value } : r))
+                          )
+                        }
+                        placeholder="Item"
+                        className="col-span-2 min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-semibold text-[var(--color-foreground)]"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Oleh-oleh quantity"
+                        value={row.qty}
+                        onChange={(e) =>
+                          setTitipanRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r))
+                          )
+                        }
+                        placeholder="Qty"
+                        className="min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-2.5 text-[12px] font-semibold text-[var(--color-foreground)]"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      aria-label="Oleh-oleh notes"
+                      value={row.notes}
+                      onChange={(e) =>
+                        setTitipanRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, notes: e.target.value } : r))
+                        )
+                      }
+                      placeholder="Notes (optional)"
+                      className="min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-medium text-[var(--color-foreground)]"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {packingRows.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                  Custom Packing ({packingRows.length})
+                </p>
+                {packingRows.map((row, idx) => (
+                  <div
+                    key={row.key}
+                    className="space-y-2 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3"
+                  >
+                    <label className="flex min-h-[32px] cursor-pointer items-center gap-2 text-[12px] font-bold text-[var(--color-foreground)]">
+                      <input
+                        type="checkbox"
+                        checked={row.include}
+                        onChange={(e) =>
+                          setPackingRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, include: e.target.checked } : r))
+                          )
+                        }
+                        className="h-4 w-4 accent-[var(--color-primary)]"
+                      />
+                      Include this packing item
+                    </label>
+                    <input
+                      type="text"
+                      aria-label="Packing item label"
+                      value={row.label}
+                      onChange={(e) =>
+                        setPackingRows((prev) =>
+                          prev.map((r, i) => (i === idx ? { ...r, label: e.target.value } : r))
+                        )
+                      }
+                      placeholder="Item label"
+                      className="min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-semibold text-[var(--color-foreground)]"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        aria-label="Packing category"
+                        value={row.category}
+                        onChange={(e) =>
+                          setPackingRows((prev) =>
+                            prev.map((r, i) =>
+                              i === idx
+                                ? { ...r, category: e.target.value as PackingCategory }
+                                : r
+                            )
+                          )
+                        }
+                        className="min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-2.5 text-[12px] font-bold text-[var(--color-foreground)]"
+                      >
+                        {PACKING_CATEGORIES.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        aria-label="Packing note"
+                        value={row.note}
+                        onChange={(e) =>
+                          setPackingRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, note: e.target.value } : r))
+                          )
+                        }
+                        placeholder="Note (optional)"
+                        className="min-h-[40px] w-full rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-medium text-[var(--color-foreground)]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSaveSelected}
+              disabled={totalSelected === 0}
+              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[var(--color-primary)] px-4 text-[14px] font-bold text-[var(--color-on-primary)] transition-opacity active:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <Check size={18} weight="bold" aria-hidden="true" />
+              Save {totalSelected} {totalSelected === 1 ? 'Item' : 'Items'}
+            </button>
+          </div>
+        )}
+      </div>
+    </ModalDialog>
+  );
+}

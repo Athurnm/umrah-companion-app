@@ -16,8 +16,9 @@ import type { AstPeriod } from '../utils/clock';
 import { DuaTitipanSection } from './DuaTitipanSection';
 import { DzikrCounterCard } from './DzikrCounterCard';
 import { ModalDialog } from './ModalDialog';
+import { ShalatSunnahSection } from './ShalatSunnahSection';
 
-type DuaSection = 'dua' | 'rulings' | 'rukun';
+type DuaSection = 'dua' | 'shalat' | 'rulings' | 'rukun';
 type DuaSubFilter = 'umrah' | 'almatsurat' | 'morning-evening' | 'shalawat' | 'titipan';
 
 const FONT_PX_MAP: Record<ArabicFontScale, number> = {
@@ -53,6 +54,7 @@ interface DuaTabProps {
   onToggleDuaTitipanPrayed: (id: string) => void;
   onResetAllDuaTitipanChecks: () => void;
   onDeleteDuaTitipan: (id: string) => void;
+  onOpenBulkImportDuaTitipan: () => void;
   highlightId: string | null;
   onClearHighlight: () => void;
 }
@@ -80,6 +82,7 @@ export function DuaTab({
   onToggleDuaTitipanPrayed,
   onResetAllDuaTitipanChecks,
   onDeleteDuaTitipan,
+  onOpenBulkImportDuaTitipan,
   highlightId,
   onClearHighlight
 }: DuaTabProps) {
@@ -262,13 +265,14 @@ export function DuaTab({
         <div
           role="tablist"
           aria-label="Guide sections"
-          className="grid grid-cols-3 gap-1.5 rounded-[16px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
+          className="grid grid-cols-4 gap-1 rounded-[16px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
         >
           {(
             [
               { id: 'dua', label: 'Du\'a' },
-              { id: 'rulings', label: 'Fiqh Rulings' },
-              { id: 'rukun', label: 'Rukun & Wajib' }
+              { id: 'shalat', label: 'Shalat' },
+              { id: 'rulings', label: 'Fiqh' },
+              { id: 'rukun', label: 'Rukun' }
             ] as { id: DuaSection; label: string }[]
           ).map((tab) => {
             const active = section === tab.id;
@@ -279,7 +283,7 @@ export function DuaTab({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSection(tab.id)}
-                className="min-h-[44px] cursor-pointer rounded-[12px] px-2 text-[12px] font-bold transition-colors"
+                className="min-h-[44px] cursor-pointer rounded-[12px] px-1.5 text-[12px] font-bold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--color-primary)' : 'transparent',
                   color: active ? 'var(--color-on-primary)' : 'var(--color-foreground)'
@@ -617,61 +621,104 @@ export function DuaTab({
             onTogglePrayed={onToggleDuaTitipanPrayed}
             onResetAllChecks={onResetAllDuaTitipanChecks}
             onDelete={onDeleteDuaTitipan}
+            onOpenBulkImport={onOpenBulkImportDuaTitipan}
           />
+        </section>
+      )}
+
+      {section === 'shalat' && (
+        <section aria-label="Personalized Shalat Sunnah guides">
+          <ShalatSunnahSection activeDayIndex={activeDayIndex} arabicPx={arabicPx} />
         </section>
       )}
 
       {section === 'rulings' && (
         <section className="space-y-3" aria-label="Practical Mazhab Syafi'i rulings">
-          {visibleRulings.map((ruling) => {
-            const isHighlighted = highlightId === ruling.id;
-            const isCopied = copiedCardId === ruling.id;
-
-            return (
-              <article
-                key={ruling.id}
-                id={ruling.id}
-                style={{
-                  boxShadow: 'var(--elevation-level-1)',
-                  borderColor: isHighlighted ? 'var(--color-warning)' : 'var(--color-border)'
-                }}
-                className="rounded-[28px] border bg-[var(--color-surface-card)] p-4"
+          {visibleRulings.length === 0 ? (
+            <div
+              style={{ boxShadow: 'var(--elevation-level-1)' }}
+              className="rounded-[28px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-5 text-center"
+            >
+              <p className="text-[13px] font-semibold text-[var(--color-foreground)]">
+                No specific mosque or travel ruling mapped to this prep day.
+              </p>
+              <button
+                type="button"
+                onClick={() => setDayFilter('all')}
+                className="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] bg-[var(--color-secondary)] px-4 text-[13px] font-bold text-[var(--color-foreground)]"
               >
-                <h2 className="text-[15px] font-bold text-[var(--color-foreground)]">
-                  {ruling.title}
-                </h2>
-                <p className="mt-2 text-[13px] font-medium leading-relaxed text-[var(--color-foreground)]">
-                  {ruling.summary}
-                </p>
-                <div className="mt-2.5 rounded-[16px] bg-[var(--color-primary-subtle)] p-3">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
-                    PRACTICAL FIX
-                  </span>
-                  <p className="mt-1 text-[12px] font-semibold leading-relaxed text-[var(--color-foreground)]">
-                    {ruling.practicalFix}
-                  </p>
-                </div>
+                Show all {FIQH_RULINGS.length} fiqh rulings
+              </button>
+            </div>
+          ) : (
+            visibleRulings.map((ruling) => {
+              const isHighlighted = highlightId === ruling.id;
+              const isCopied = copiedCardId === ruling.id;
 
-                <button
-                  type="button"
-                  onClick={() => handleCopyPrompt(ruling.id, ruling.geminiPrompt)}
-                  className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 text-[13px] font-bold text-[var(--color-foreground)] active:opacity-80"
+              return (
+                <article
+                  key={ruling.id}
+                  id={ruling.id}
+                  style={{
+                    boxShadow: 'var(--elevation-level-1)',
+                    borderColor: isHighlighted ? 'var(--color-warning)' : 'var(--color-border)'
+                  }}
+                  className="rounded-[28px] border bg-[var(--color-surface-card)] p-4"
                 >
-                  {isCopied ? (
-                    <>
-                      <Check size={17} weight="bold" aria-hidden="true" />
-                      Prompt copied - paste in Gemini
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={17} weight="bold" aria-hidden="true" />
-                      Copy Prompt for Gemini
-                    </>
-                  )}
-                </button>
-              </article>
-            );
-          })}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {ruling.mosqueTag && (
+                      <span className="rounded-full bg-[var(--color-primary-subtle)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                        {ruling.mosqueTag}
+                      </span>
+                    )}
+                    <div className="flex flex-wrap gap-1">
+                      {ruling.days.map((d) => (
+                        <span
+                          key={d}
+                          className="rounded-full bg-[var(--color-secondary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]"
+                        >
+                          D{d === 8 ? '8-9' : d}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <h2 className="mt-2 text-[15px] font-bold text-[var(--color-foreground)]">
+                    {ruling.title}
+                  </h2>
+                  <p className="mt-2 text-[13px] font-medium leading-relaxed text-[var(--color-foreground)]">
+                    {ruling.summary}
+                  </p>
+                  <div className="mt-2.5 rounded-[16px] bg-[var(--color-primary-subtle)] p-3">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                      PRACTICAL FIX
+                    </span>
+                    <p className="mt-1 text-[12px] font-semibold leading-relaxed text-[var(--color-foreground)]">
+                      {ruling.practicalFix}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPrompt(ruling.id, ruling.geminiPrompt)}
+                    className="mt-3 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 text-[13px] font-bold text-[var(--color-foreground)] active:opacity-80"
+                  >
+                    {isCopied ? (
+                      <>
+                        <Check size={17} weight="bold" aria-hidden="true" />
+                        Prompt copied - paste in Gemini
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={17} weight="bold" aria-hidden="true" />
+                        Copy Prompt for Gemini
+                      </>
+                    )}
+                  </button>
+                </article>
+              );
+            })
+          )}
         </section>
       )}
 

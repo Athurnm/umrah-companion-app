@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "server": "PORT=3001 node server/index.mjs"
   },
   "dependencies": {
     "@fontsource/noto-naskh-arabic": "^5.2.5",
