@@ -399,8 +399,8 @@ const server = http.createServer((req, res) => {
   serveStatic(req, res, pathname);
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Umrah Companion server listening on http://0.0.0.0:${PORT}`);
+server.listen(PORT, () => {
+  console.log(`Umrah Companion server listening on port ${PORT} (dual-stack)`);
   console.log(
     `RouterPlex configured: ${ROUTERPLEX_API_KEY ? 'yes' : 'no'} | model: ${ROUTERPLEX_MODEL}`
   );
