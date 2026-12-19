@@ -80,10 +80,62 @@ export interface DuaCard {
 export interface FiqhRuling {
   id: string;
   title: string;
+  mosqueTag?: string;
   days: number[];
   summary: string;
   practicalFix: string;
   geminiPrompt: string;
+}
+
+export interface ShalatSunnahGuide {
+  id: string;
+  name: string;
+  scope: 'location' | 'general';
+  locationBadge?: string;
+  days: number[];
+  rakaat: string;
+  bestTime: string;
+  virtue: string;
+  niat: {
+    arabic: string;
+    latin: string;
+    translation: string;
+  };
+  howToSteps: string[];
+  doa: {
+    title: string;
+    arabic: string;
+    latin: string;
+    translation: string;
+    basis: string;
+  };
+}
+
+export type BulkParseTarget = 'auto' | 'dua-titipan' | 'oleh-oleh' | 'packing';
+
+export interface ParsedDuaTitipanDraft {
+  requester: string;
+  duaText: string;
+  notes?: string;
+}
+
+export interface ParsedTitipanDraft {
+  requester: string;
+  item: string;
+  qty: string;
+  notes?: string;
+}
+
+export interface ParsedPackingDraft {
+  category: PackingCategory;
+  label: string;
+  note?: string;
+}
+
+export interface BulkParseResult {
+  duaTitipan: ParsedDuaTitipanDraft[];
+  titipan: ParsedTitipanDraft[];
+  packing: ParsedPackingDraft[];
 }
 
 export type DzikrCategory = 'almatsurat' | 'morning-evening' | 'shalawat';

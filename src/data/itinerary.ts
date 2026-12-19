@@ -190,6 +190,7 @@ export const TRIP_DAYS: DaySchedule[] = [
         title: 'Madinah City Tour',
         details: 'Masjid Quba, Jabal Uhud, Kebun Kurma, passing Masjid Qiblatain & Khandaq.',
         dressCode: 'Seragam Batik',
+        linkedDuaId: 'ruling-masjid-quba',
         isPrepTask: true
       },
       {
@@ -403,6 +404,7 @@ export const TRIP_DAYS: DaySchedule[] = [
         title: 'Early prep for Friday Prayer (Shalat Jum\'at)',
         details: 'Bring compact prayer mat, Zamzam bottle, and small SAR notes.',
         alertLevel: 'warning',
+        linkedDuaId: 'ruling-jumat-haram',
         isPrepTask: true
       },
       {
