@@ -12,6 +12,7 @@ import {
 import { BARAKAH_TIPS, TRIP_DAYS } from '../data/itinerary';
 
 interface ItineraryTabProps {
+  travelerName: string;
   selectedDayIndex: number;
   onSelectDay: (dayIndex: number) => void;
   checkedPrepIds: string[];
@@ -20,6 +21,7 @@ interface ItineraryTabProps {
 }
 
 export function ItineraryTab({
+  travelerName,
   selectedDayIndex,
   onSelectDay,
   checkedPrepIds,
@@ -38,6 +40,7 @@ export function ItineraryTab({
       {/* Screen Header */}
       <header className="pt-1">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+          {travelerName ? `Assalamu'alaikum, ${travelerName} · ` : ''}
           {day.dateLabel} · {day.location}
         </p>
         <h1 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight">

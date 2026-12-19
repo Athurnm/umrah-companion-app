@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DeviceMobile, FloppyDisk, Moon, Sun, X } from '@phosphor-icons/react';
+import { DeviceMobile, DownloadSimple, FloppyDisk, Moon, Sun, X } from '@phosphor-icons/react';
 import { BackupModal } from './components/BackupModal';
 import { DuaTab } from './components/DuaTab';
 import { FloatingNav } from './components/FloatingNav';
+import { InstallGuideContent } from './components/InstallGuideContent';
 import { ItineraryTab } from './components/ItineraryTab';
+import { ModalDialog } from './components/ModalDialog';
+import { OnboardingModal } from './components/OnboardingModal';
 import { PackingTab } from './components/PackingTab';
 import { TitipanTab } from './components/TitipanTab';
 import { useAppState } from './hooks/useAppState';
 import type { TabId } from './types';
-import { formatDualClock, getDefaultTripDayIndex } from './utils/clock';
+import { formatDualClock, getAstPeriod, getDefaultTripDayIndex } from './utils/clock';
+import {
+  detectInstallPlatform,
+  isStandaloneMode,
+  type BeforeInstallPromptEvent
+} from './utils/pwa';
 import {
   applyMetaColorScheme,
   getResolvedScheme,
@@ -24,15 +32,6 @@ function parseTabFromHash(): TabId {
   if (typeof window === 'undefined') return 'itinerary';
   const raw = window.location.hash.replace('#', '') as TabId;
   return VALID_TABS.includes(raw) ? raw : 'itinerary';
-}
-
-function isStandaloneMode(): boolean {
-  if (typeof window === 'undefined') return false;
-  const nav = window.navigator as Navigator & { standalone?: boolean };
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches === true ||
-    nav.standalone === true
-  );
 }
 
 export function App() {
@@ -52,6 +51,11 @@ export function App() {
     resetTawaf,
     incrementSai,
     resetSai,
+    setTravelerName,
+    completeOnboarding,
+    incrementDzikr,
+    resetDzikr,
+    resetDzikrGroup,
     exportJson,
     importJson
   } = useAppState();
@@ -62,8 +66,12 @@ export function App() {
   );
   const [highlightDuaId, setHighlightDuaId] = useState<string | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [scheme, setScheme] = useState<ColorScheme>(() => getResolvedScheme());
-  const [clock, setClock] = useState(() => formatDualClock(Date.now()));
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [standalone, setStandalone] = useState(() => isStandaloneMode());
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installState, setInstallState] = useState<'idle' | 'accepted' | 'dismissed'>('idle');
   const [showInstallBanner, setShowInstallBanner] = useState(() => {
     if (isStandaloneMode()) return false;
     try {
@@ -73,12 +81,46 @@ export function App() {
     }
   });
 
+  const clock = formatDualClock(nowMs);
+  const astPeriod = getAstPeriod(nowMs);
+  const platform = detectInstallPlatform();
+
   useEffect(() => {
     const id = setInterval(() => {
-      setClock(formatDualClock(Date.now()));
+      setNowMs(Date.now());
     }, 15_000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    };
+    const handleAppInstalled = () => {
+      setDeferredPrompt(null);
+      setInstallState('accepted');
+      setStandalone(true);
+      setShowInstallBanner(false);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleTriggerNativeInstall = useCallback(async () => {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    setInstallState(outcome);
+    if (outcome === 'accepted') {
+      setDeferredPrompt(null);
+      setShowInstallBanner(false);
+    }
+  }, [deferredPrompt]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -180,7 +222,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setBackupOpen(true)}
-              aria-label="Backup and restore local data"
+              aria-label="Profile, backup, and restore local data"
               className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-card)] text-[var(--color-foreground)] active:opacity-80"
             >
               <FloppyDisk size={20} weight="duotone" aria-hidden="true" />
@@ -188,28 +230,50 @@ export function App() {
           </div>
         </div>
 
-        {/* One-time Add to Home Screen Banner */}
-        {showInstallBanner && (
-          <aside className="mb-3 flex items-start gap-3 rounded-[16px] border border-[var(--color-border)] bg-[var(--color-secondary)] p-3.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-primary-subtle)] text-[var(--color-primary)]">
-              <DeviceMobile size={20} weight="duotone" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-bold text-[var(--color-foreground)]">
-                Add to Home Screen for 9-day storage
-              </p>
-              <p className="mt-0.5 text-[11px] font-medium leading-snug text-[var(--color-foreground-muted)]">
-                Tap Share / Menu then Add to Home Screen so offline storage persists across the entire trip.
-              </p>
+        {/* Guided Add to Home Screen Banner */}
+        {!standalone && state.onboardingCompleted && showInstallBanner && (
+          <aside className="mb-3 rounded-[16px] border border-[var(--color-border)] bg-[var(--color-secondary)] p-3.5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-primary-subtle)] text-[var(--color-primary)]">
+                <DeviceMobile size={20} weight="duotone" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-bold text-[var(--color-foreground)]">
+                  Install as an app for offline Umrah access
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium leading-snug text-[var(--color-foreground-muted)]">
+                  Add to Home Screen so your data stays safe and opens without internet inside the Haram.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={dismissInstallBanner}
+                aria-label="Dismiss install reminder"
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[var(--color-foreground-muted)]"
+              >
+                <X size={16} weight="bold" aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={dismissInstallBanner}
-              aria-label="Dismiss install reminder"
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[var(--color-foreground-muted)]"
-            >
-              <X size={16} weight="bold" aria-hidden="true" />
-            </button>
+            <div className="mt-2.5 flex gap-2">
+              {deferredPrompt ? (
+                <button
+                  type="button"
+                  onClick={() => void handleTriggerNativeInstall()}
+                  className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-[var(--color-primary)] px-3 text-[12px] font-bold text-[var(--color-on-primary)] active:opacity-85"
+                >
+                  <DownloadSimple size={15} weight="bold" aria-hidden="true" />
+                  Install App
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setInstallGuideOpen(true)}
+                  className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-[var(--color-primary)] px-3 text-[12px] font-bold text-[var(--color-on-primary)] active:opacity-85"
+                >
+                  See Install Steps
+                </button>
+              )}
+            </div>
           </aside>
         )}
 
@@ -217,6 +281,7 @@ export function App() {
         <main>
           {activeTab === 'itinerary' && (
             <ItineraryTab
+              travelerName={state.travelerName}
               selectedDayIndex={selectedDayIndex}
               onSelectDay={setSelectedDayIndex}
               checkedPrepIds={state.checkedPrepIds}
@@ -227,6 +292,7 @@ export function App() {
 
           {activeTab === 'pack' && (
             <PackingTab
+              travelerName={state.travelerName}
               checkedIds={state.checkedPackingIds}
               customItems={state.customPackingItems}
               onToggleItem={togglePackingItem}
@@ -237,6 +303,7 @@ export function App() {
 
           {activeTab === 'titipan' && (
             <TitipanTab
+              travelerName={state.travelerName}
               items={state.titipanItems}
               onAdd={addTitipanItem}
               onEdit={editTitipanItem}
@@ -248,7 +315,10 @@ export function App() {
 
           {activeTab === 'dua' && (
             <DuaTab
+              travelerName={state.travelerName}
               activeDayIndex={selectedDayIndex}
+              astPeriod={astPeriod}
+              astTimeLabel={clock.ast}
               arabicFontScale={state.arabicFontScale}
               onStepFont={stepArabicFont}
               tawafLapCount={state.tawafLapCount}
@@ -257,6 +327,10 @@ export function App() {
               onResetTawaf={resetTawaf}
               onIncrementSai={incrementSai}
               onResetSai={resetSai}
+              dzikrCounts={state.dzikrCounts}
+              onIncrementDzikr={incrementDzikr}
+              onResetDzikr={resetDzikr}
+              onResetDzikrGroup={resetDzikrGroup}
               highlightId={highlightDuaId}
               onClearHighlight={handleClearHighlight}
             />
@@ -269,8 +343,35 @@ export function App() {
       <BackupModal
         open={backupOpen}
         onClose={() => setBackupOpen(false)}
+        travelerName={state.travelerName}
+        onUpdateName={setTravelerName}
+        isStandalone={standalone}
+        onOpenInstallGuide={() => setInstallGuideOpen(true)}
         exportJson={exportJson}
         importJson={importJson}
+      />
+
+      <ModalDialog
+        open={installGuideOpen}
+        title="Install on Your Home Screen"
+        onClose={() => setInstallGuideOpen(false)}
+      >
+        <InstallGuideContent
+          canNativeInstall={deferredPrompt !== null}
+          onTriggerNativeInstall={handleTriggerNativeInstall}
+          installState={installState}
+          platform={platform}
+        />
+      </ModalDialog>
+
+      <OnboardingModal
+        open={!state.onboardingCompleted}
+        initialName={state.travelerName}
+        isStandalone={standalone}
+        canNativeInstall={deferredPrompt !== null}
+        installState={installState}
+        onTriggerNativeInstall={handleTriggerNativeInstall}
+        onComplete={completeOnboarding}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import { ModalDialog } from './ModalDialog';
 type TitipanFilter = 'all' | 'to-buy' | 'to-pack' | 'done';
 
 interface TitipanTabProps {
+  travelerName: string;
   items: TitipanItem[];
   onAdd: (input: { requester: string; item: string; qty: string; notes?: string }) => void;
   onEdit: (id: string, input: { requester: string; item: string; qty: string; notes?: string }) => void;
@@ -15,6 +16,7 @@ interface TitipanTabProps {
 }
 
 export function TitipanTab({
+  travelerName,
   items,
   onAdd,
   onEdit,
@@ -80,7 +82,7 @@ export function TitipanTab({
     <div className="space-y-3">
       <header className="pt-1">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
-          OLEH-OLEH &amp; REQUESTS
+          {travelerName ? `${travelerName} · ` : ''}OLEH-OLEH &amp; REQUESTS
         </p>
         <h1 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight">
           Titipan

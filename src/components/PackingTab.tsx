@@ -4,6 +4,7 @@ import { PACKING_CATEGORIES, SEED_PACKING_ITEMS } from '../data/packing';
 import type { PackingCategory, PackingItem } from '../types';
 
 interface PackingTabProps {
+  travelerName: string;
   checkedIds: string[];
   customItems: PackingItem[];
   onToggleItem: (id: string) => void;
@@ -12,6 +13,7 @@ interface PackingTabProps {
 }
 
 export function PackingTab({
+  travelerName,
   checkedIds,
   customItems,
   onToggleItem,
@@ -50,7 +52,7 @@ export function PackingTab({
     <div className="space-y-3">
       <header className="pt-1">
         <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
-          6 BAGGAGE &amp; PREP GROUPS
+          {travelerName ? `${travelerName} · ` : ''}6 BAGGAGE &amp; PREP GROUPS
         </p>
         <h1 className="mt-0.5 text-[28px] font-bold leading-tight tracking-tight">
           Packing
