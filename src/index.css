@@ -104,6 +104,14 @@ dialog::backdrop {
   display: none;
 }
 
+.auto-size-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 4lh;
+  max-block-size: 12lh;
+}
+
 @keyframes dzikr-ripple {
   0% {
     transform: translate(-50%, -50%) scale(0.45);

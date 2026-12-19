@@ -115,7 +115,7 @@ function buildSystemPrompt(target) {
           ? 'Extract ONLY packing entries. Return empty arrays for duaTitipan and titipan.'
           : 'Auto-detect and split items across duaTitipan (prayer requests from family/friends), titipan (oleh-oleh/souvenirs requested by people), and packing (items to pack or prepare for the Umrah trip).';
 
-  return `You extract structured Umrah trip notes (Indonesian, English, or mixed) into strict JSON.
+  return `You extract and clean messy Umrah trip notes (Indonesian, English, or mixed WhatsApp chats, voice notes, or forwarded messages) into strict, compact JSON.
 ${targetInstruction}
 
 Return ONLY a valid JSON object matching this exact schema (no markdown fences, no prose):
@@ -131,19 +131,38 @@ Return ONLY a valid JSON object matching this exact schema (no markdown fences, 
   ]
 }
 
-Rules:
-- Keep the original language of the note (Indonesian stays Indonesian, English stays English).
-- Never invent items or people that are not in the note.
-- For duaTitipan: if a sender has multiple prayer points, keep them grouped in one entry and preserve formatting using lightweight Markdown: **bold** for emphasis, "- " for bullet lists, or "1. " for numbered lists. If no sender name is given, use "Catatan Pribadi" or "Unknown".
-- For titipan (oleh-oleh): default qty to "1" if unspecified. If no requester name is given, use "General".
-- For packing: choose the best category from:
-  - "pre-departure": errands, meds to buy, documents/permits before leaving
-  - "already-bought": items explicitly marked bought/ready
-  - "uniforms-ihram": ihram cloth, batik/white uniforms, belts, prayer clothes
-  - "sling-bag": items needed in-hand at mosque/airport (mini zamzam, prayer mat, small SAR, passport pouch)
-  - "cabin-bag": carry-on electronics, flight meds, toiletries <=100ml, change of clothes
-  - "checked-bag": large toiletries, scissors/clippers, backup clothes, extra tote/souvenir bag
-- Omit empty optional fields or set them to "".`;
+Global Rules:
+- Keep the original language of each note (Indonesian stays Indonesian, English stays English).
+- Never invent people, items, quantities, or intentions that are not in the source text.
+- Strip conversational filler, chat timestamps, greetings/closings (e.g. "Assalamu'alaikum", "titip ya", "tolong beliin", "jangan lupa bawa", "makasih banyak"), and decorative emojis.
+- Never use em-dashes (Unicode U+2014); use "-" or commas instead.
+- Omit empty optional fields or set them to "".
+
+Category Rules:
+- duaTitipan:
+  - Distill each request into clear, reverent, easy-to-read prayer phrasing suitable for reading during Tawaf, Sa'i, or Raudhah, while keeping every specific intention, person, and hajat intact.
+  - Group multiple prayer points from the same sender into one entry.
+  - Use ONLY lightweight Markdown supported by the app: **bold**, "- " bullets, or "1. " numbered lists. Never use # headings, *italics*, or code fences.
+  - If a sender has 1 intention, write 1 crisp sentence. If 2+ intentions, format as a clean bullet list ("- ") or numbered list ("1. "), one concise point per line, using **bold** sparingly for a short topic or person label (e.g. "- **Kesehatan:** ...").
+  - Put location, timing, or source context (e.g. "Bacakan di Raudhah", "Dari grup keluarga") in "notes" (max 100 chars) instead of bloating "duaText".
+  - If no sender is named, use "Catatan Pribadi" (for Indonesian) or "Personal Note" (for English).
+- titipan (oleh-oleh):
+  - Split multiple requested items from the same person into separate entries so each can be tracked as Bought / Packed independently.
+  - "requester": Clean person or group name; default "General" if unspecified.
+  - "item": Short, scannable product name only (typically 2-6 words, e.g. "Kurma Ajwa Premium", "Sajadah Travel"). Do not include conversational filler, requester name, or quantity inside "item".
+  - "qty": Compact quantity and unit (e.g. "2 kg", "3 pcs", "1 box"); default "1" if unspecified.
+  - "notes": Optional concise variant, size, brand, shop, or fallback preference (max 120 chars).
+- packing (custom items):
+  - Split multi-item notes into separate checklist entries.
+  - "label": Crisp, scannable checklist item name (typically 2-6 words, e.g. "Peniti cadangan", "Extra safety pins", "Obat maag"). Strip imperative filler ("bawa", "beli", "masukkan koper").
+  - "category": Choose the best category from:
+    - "pre-departure": errands, meds to buy, documents/permits before leaving
+    - "already-bought": items explicitly marked bought/ready
+    - "uniforms-ihram": ihram cloth, batik/white uniforms, belts, prayer clothes
+    - "sling-bag": items needed in-hand at mosque/airport (mini zamzam, prayer mat, small SAR, passport pouch)
+    - "cabin-bag": carry-on electronics, flight meds, toiletries <=100ml, change of clothes
+    - "checked-bag": large toiletries, scissors/clippers, backup clothes, extra tote/souvenir bag
+  - "note": Optional concise packing tip, quantity, or bag/liquid constraint (max 120 chars).`;
 }
 
 function stripCodeFences(raw) {
@@ -157,9 +176,26 @@ function stripCodeFences(raw) {
   return trimmed;
 }
 
-function sanitizeString(value, maxLen = 4000) {
+function cleanInlineText(value, maxLen) {
   if (typeof value !== 'string') return '';
-  return value.trim().slice(0, maxLen);
+  return value
+    .replace(/[\u2014\u2013]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function cleanMultilineText(value, maxLen = 2500) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/\r\n/g, '\n')
+    .replace(/[\u2014\u2013]/g, '-')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, maxLen);
 }
 
 function normalizeParsedPayload(raw, target) {
@@ -170,9 +206,9 @@ function normalizeParsedPayload(raw, target) {
       ? (Array.isArray(obj.duaTitipan) ? obj.duaTitipan : [])
           .map((entry) => {
             if (!entry || typeof entry !== 'object') return null;
-            const requester = sanitizeString(entry.requester, 120) || 'General';
-            const duaText = sanitizeString(entry.duaText, 4000);
-            const notes = sanitizeString(entry.notes, 300);
+            const requester = cleanInlineText(entry.requester, 80) || 'General';
+            const duaText = cleanMultilineText(entry.duaText, 2500);
+            const notes = cleanInlineText(entry.notes, 200);
             if (!duaText) return null;
             return notes ? { requester, duaText, notes } : { requester, duaText };
           })
@@ -184,10 +220,10 @@ function normalizeParsedPayload(raw, target) {
       ? (Array.isArray(obj.titipan) ? obj.titipan : [])
           .map((entry) => {
             if (!entry || typeof entry !== 'object') return null;
-            const requester = sanitizeString(entry.requester, 120) || 'General';
-            const item = sanitizeString(entry.item, 200);
-            const qty = sanitizeString(entry.qty, 40) || '1';
-            const notes = sanitizeString(entry.notes, 300);
+            const requester = cleanInlineText(entry.requester, 80) || 'General';
+            const item = cleanInlineText(entry.item, 120);
+            const qty = cleanInlineText(entry.qty, 32) || '1';
+            const notes = cleanInlineText(entry.notes, 200);
             if (!item) return null;
             return notes ? { requester, item, qty, notes } : { requester, item, qty };
           })
@@ -199,10 +235,10 @@ function normalizeParsedPayload(raw, target) {
       ? (Array.isArray(obj.packing) ? obj.packing : [])
           .map((entry) => {
             if (!entry || typeof entry !== 'object') return null;
-            const label = sanitizeString(entry.label, 200);
-            const rawCat = sanitizeString(entry.category, 40);
+            const label = cleanInlineText(entry.label, 120);
+            const rawCat = cleanInlineText(entry.category, 40);
             const category = VALID_PACKING_CATEGORIES.has(rawCat) ? rawCat : 'cabin-bag';
-            const note = sanitizeString(entry.note, 300);
+            const note = cleanInlineText(entry.note, 200);
             if (!label) return null;
             return note ? { category, label, note } : { category, label };
           })
