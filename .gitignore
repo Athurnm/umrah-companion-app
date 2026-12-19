@@ -1,5 +1,6 @@
 # Sensitive trip docs & environment secrets (never commit or push)
 docs/
+logs/
 .env
 .env.*
 *.local
