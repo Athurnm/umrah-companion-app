@@ -14,15 +14,15 @@ export const WAJIB_UMRAH_SUMMARY =
 export const FIQH_RULINGS: FiqhRuling[] = [
   {
     id: 'ruling-musafir',
-    title: 'Musafir Status (Jama\' & Qashar Confirmed)',
+    title: "Musafir Status (Jama' & Qashar Rules)",
     mosqueTag: 'Madinah & Makkah',
     days: [1, 2, 3, 4, 5, 6, 7, 8],
     summary:
-      'Madinah = 2 full days (Dec 21-22); Makkah = 3 full days (Dec 24-26), excluding arrival/departure days. Neither reaches the 4-full-day muqim threshold in Mazhab Syafi\'i.',
+      "Madinah = 2 full days (Dec 21-22); Makkah = 3 full days (Dec 24-26), excluding arrival/departure days — under the 4-full-day muqim threshold so Isya qashar (2 rakaat) stays valid in Makkah (if staying 4+ full days, majority Syafi'i scholars require 4 rakaat). Per Al-Majmu' (Imam an-Nawawi), qashar and safar jama' apply only after leaving departure city limits: Masjid Nabawi is inside Madinah, and following a muqim imam requires 4 rakaat (HR. Muslim no. 688, Ibn Abbas).",
     practicalFix:
-      'Apply Jama\'/Qashar when praying individually. Pray in full when following the Haram or Nabawi imam.',
+      "If combining Ashar right after Dzuhur (4 rakaat) at Masjid Nabawi on Dec 23, praying Ashar 4 rakaat without qashar is the safer Syafi'i path (or pray Ashar once outside city bounds while Ashar time remains). In Makkah, pray Maghrib (3) + Isya qashar (2) solo or with your group after setting Niat Jama' Ta'khir on the train before Maghrib expires.",
     geminiPrompt:
-      'Explain the Mazhab Syafi\'i rules for Musafir Jama\' and Qashar when staying 2 full days in Madinah and 3 full days in Makkah, including praying behind a muqim imam at Masjidil Haram and Masjid an-Nabawi. Include references from classical Syafi\'i texts in Indonesian or English.'
+      "Explain the Mazhab Syafi'i mu'tamad rules (Imam an-Nawawi, Al-Majmu') on Jama' Taqdim & Qashar inside Masjid Nabawi before leaving Madinah city limits (including HR. Muslim no. 688), plus Jama' Ta'khir Maghrib/Isya on the Haramain train and the 4-full-day Makkah stay rule for qashar."
   },
   {
     id: 'ruling-airplane-prayer',
@@ -78,11 +78,11 @@ export const FIQH_RULINGS: FiqhRuling[] = [
     mosqueTag: 'Masjid Bir Ali (Dzul Hulaifah)',
     days: [4],
     summary:
-      'Dzul Hulaifah (Bir Ali) is the Miqat established for travelers departing Madinah toward Makkah (Bukhari 1524). Entering Ihram beyond the Miqat without excuse incurs a dam penalty in Mazhab Syafi\'i.',
+      "Dzul Hulaifah (Bir Ali) is the Miqat established for travelers departing Madinah toward Makkah (Bukhari 1524). Entering Ihram beyond the Miqat without excuse incurs a dam penalty in Mazhab Syafi'i. Check-out & bus both leave at 14:00 AST; Haramain train is now 16:50 AST (~50 min buffer from ~16:00 station arrival).",
     practicalFix:
-      'Ghusl, trim nails, and wear unscented Ihram #1 at the hotel before 15:30 AST. At Masjid Bir Ali, pray 2 rakaat Sunnah Ihram (or Tahiyyatul Masjid if tight on time), speak Niat Umrah before boarding toward the Haramain train, and start Talbiyah.',
+      "Complete mandi sunnah ihram (combined with mandi wajib if needed), shaving, and nail trimming at the hotel before Dzuhur, and pack bags before heading to Nabawi. After Dzuhur, change into Ihram #1 (men may wear underwear until Bir Ali) and descend to the lobby 15m early (13:45). At Bir Ali, men MUST remove underwear before speaking Niat Umrah, then recite Talbiyah clearly aloud. Boxed dinner from Madinah is distributed on the train.",
     geminiPrompt:
-      'Provide a step-by-step Mazhab Syafi\'i checklist for entering Ihram at Miqat Bir Ali (Dzul Hulaifah) with a tight 1-hour window before catching the Haramain High-Speed Train to Makkah, including whether Niat can be spoken inside the mosque vs on the bus.'
+      "Provide a step-by-step Mazhab Syafi'i checklist for entering Ihram at Miqat Bir Ali (Dzul Hulaifah) with a 14:00 hotel check-out/bus and 16:50 Haramain High-Speed Train to Makkah, including underwear removal rules for men before Niat Ihram and speaking Talbiyah aloud."
   },
   {
     id: 'ruling-masjidil-haram',
@@ -184,26 +184,136 @@ export const FIQH_RULINGS: FiqhRuling[] = [
 
 export const DUA_CARDS: DuaCard[] = [
   {
+    id: 'dua-mandi-ihram',
+    moment: 'Mandi Sunnah Ihram (di Hotel)',
+    days: [4, 7],
+    arabic: 'نَوَيْتُ الْغُسْلَ لِلْإِحْرَامِ سُنَّةً لِلّٰهِ تَعَالَى',
+    latin: 'Nawaitul-ghusla lil-ihrāmi sunnatan lillāhi ta‘ālā.',
+    variants: [
+      {
+        label: 'Mandi Sunnah Ihram Saja',
+        arabic: 'نَوَيْتُ الْغُسْلَ لِلْإِحْرَامِ سُنَّةً لِلّٰهِ تَعَالَى',
+        latin: 'Nawaitul-ghusla lil-ihrāmi sunnatan lillāhi ta‘ālā.',
+        translation: '"Saya niat mandi untuk ihram sunnah karena Allah Ta\'ala."'
+      },
+      {
+        label: 'Gabung Mandi Wajib (Hadas Besar) & Sunnah Ihram',
+        arabic: 'نَوَيْتُ الْغُسْلَ لِرَفْعِ الْحَدَثِ الْأَكْبَرِ وَلِلْإِحْرَامِ فَرْضًا وَسُنَّةً لِلّٰهِ تَعَالَى',
+        latin: 'Nawaitul-ghusla liraf‘il-hadatsil-akbari wa lil-ihrāmi fardhan wa sunnatan lillāhi ta‘ālā.',
+        translation: '"Saya niat mandi untuk mengangkat hadas besar dan untuk ihram karena Allah Ta\'ala."'
+      }
+    ],
+    basis:
+      "HR. Tirmidzi no. 830 (Zaid bin Tsabit). In Mazhab Syafi'i, niat resides in the heart while verbalizing beforehand is sunnah; mandi wajib and sunnah ihram can be combined in one bath. Complete shaving & nail trimming before Niat Ihram.",
+    geminiPrompt:
+      "Explain the Mazhab Syafi'i ruling and sunnah steps for combining mandi wajib (hadas besar) with mandi sunnah ihram before heading to Miqat Bir Ali, including HR. Tirmidzi no. 830."
+  },
+  {
+    id: 'dua-jama-taqdim-dzuhur',
+    moment: "Jama' Taqdim Dzuhur & Ashar (Masjid Nabawi)",
+    days: [4],
+    arabic:
+      'أُصَلِّي فَرْضَ الظُّهْرِ أَرْبَعَ رَكَعَاتٍ مَجْمُوْعًا بِالْعَصْرِ جَمْعَ تَقْدِيْمٍ مَأْمُوْمًا لِلّٰهِ تَعَالَى',
+    latin: 'Ushallī fardhazh-zhuhri arba‘a raka‘ātin majmū‘an bil-‘ashri jam‘a taqdīmin ma’mūman lillāhi ta‘ālā.',
+    variants: [
+      {
+        label: 'Dzuhur 4 Rakaat (Berjamaah sebagai Makmum)',
+        arabic:
+          'أُصَلِّي فَرْضَ الظُّهْرِ أَرْبَعَ رَكَعَاتٍ مَجْمُوْعًا بِالْعَصْرِ جَمْعَ تَقْدِيْمٍ مَأْمُوْمًا لِلّٰهِ تَعَالَى',
+        latin:
+          'Ushallī fardhazh-zhuhri arba‘a raka‘ātin majmū‘an bil-‘ashri jam‘a taqdīmin ma’mūman lillāhi ta‘ālā.',
+        translation:
+          '"Saya niat shalat fardhu Dzuhur empat rakaat di-jama\' taqdim bersama Ashar sebagai makmum karena Allah Ta\'ala."'
+      },
+      {
+        label: 'Ashar 2 Rakaat Qashar (atau 4 Rakaat Tanpa Qashar)',
+        arabic:
+          'أُصَلِّي فَرْضَ الْعَصْرِ رَكْعَتَيْنِ قَصْرًا مَجْمُوْعًا إِلَى الظُّهْرِ جَمْعَ تَقْدِيْمٍ لِلّٰهِ تَعَالَى',
+        latin:
+          'Ushallī fardhal-‘ashri rak‘ataini qashran majmū‘an ilazh-zhuhri jam‘a taqdīmin lillāhi ta‘ālā.',
+        translation:
+          '"Saya niat shalat fardhu Ashar dua rakaat secara qashar, di-jama\' taqdim ke Dzuhur karena Allah Ta\'ala."'
+      }
+    ],
+    basis:
+      "Mazhab Syafi'i: niat jama' taqdim must be held in heart before salam of the 1st prayer, with tartib (Dzuhur first) and muwalat (no long gap). Add مَأْمُوْمًا (makmum) or إِمَامًا (imam) if congregational. Note (Al-Majmu'): Masjid Nabawi is still inside Madinah city limits, so replacing رَكْعَتَيْنِ قَصْرًا with أَرْبَعَ رَكَعَاتٍ (arba'a raka'atin, 4 rakaat without qashar) is safer if combining Ashar inside the city.",
+    geminiPrompt:
+      "Explain the Mazhab Syafi'i conditions for Jama' Taqdim Dzuhur & Ashar at Masjid Nabawi (niat, tartib, muwalat) and why Al-Majmu' cautions against qashar before leaving Madinah city limits."
+  },
+  {
     id: 'dua-niat-umrah',
     moment: 'Niat Umrah (at Miqat)',
     days: [4, 7],
-    arabic: 'نَوَيْتُ الْعُمْرَةَ وَأَحْرَمْتُ بِهَا لِلَّهِ تَعَالَى لَبَّيْكَ اللَّهُمَّ عُمْرَةً',
-    latin: 'Nawaitul-\'umrata wa ahramtu biha lillahi ta\'ala. Labbaikallahumma \'umratan.',
-    basis: 'Sunnah niat phrasing at Miqat (Bir Ali on Dec 23; Ji\'ronah on Dec 26).',
+    arabic: 'نَوَيْتُ الْعُمْرَةَ وَأَحْرَمْتُ بِهَا لِلّٰهِ تَعَالَى لَبَّيْكَ اللّٰهُمَّ عُمْرَةً',
+    latin: 'Nawaitul-‘umrata wa ahramtu bihā lillāhi ta‘ālā. Labbaikallāhumma ‘umratan.',
+    variants: [
+      {
+        label: "Niat Umrah (di Miqat Bir Ali / Ji'ronah)",
+        arabic: 'نَوَيْتُ الْعُمْرَةَ وَأَحْرَمْتُ بِهَا لِلّٰهِ تَعَالَى',
+        latin: 'Nawaitul-‘umrata wa ahramtu bihā lillāhi ta‘ālā.',
+        translation: '"Saya niat umrah dan berihram untuknya karena Allah Ta\'ala."'
+      },
+      {
+        label: 'Lafal Ringkas Talbiyah Umrah',
+        arabic: 'لَبَّيْكَ اللّٰهُمَّ عُمْرَةً',
+        latin: 'Labbaikallāhumma ‘umratan.',
+        translation: '"Aku penuhi panggilan-Mu ya Allah untuk berumrah."'
+      }
+    ],
+    basis:
+      'Men must remove underwear at Bir Ali BEFORE speaking Niat Ihram. HR. Bukhari no. 1549 & Muslim no. 1184; HR. Abu Dawud no. 1814 & Tirmidzi no. 829 (men raise voice clearly for Talbiyah).',
     geminiPrompt:
-      'Provide authentic alternative phrasings for Niat Umrah at Miqat according to Mazhab Syafi\'i, including conditional niat (isytirat) if needed. Format each with Arabic (full harakat), Latin transliteration, Indonesian/English translation, and fiqh source.'
+      "Provide authentic alternative phrasings for Niat Umrah at Miqat according to Mazhab Syafi'i, including conditional niat (isytirat) if needed. Format each with Arabic (full harakat), Latin transliteration, Indonesian/English translation, and fiqh source."
   },
   {
     id: 'dua-talbiyah',
     moment: 'Talbiyah (Miqat -> Tawaf)',
     days: [4, 7],
     arabic:
-      'لَبَّيْكَ اللَّهُمَّ لَبَّيْك، لَبَّيْكَ لاَ شَرِيكَ لَكَ لَبَّيْك، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْك، لاَ شَرِيكَ لَك',
+      'لَبَّيْكَ اللّٰهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيْكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيْكَ لَكَ',
     latin:
-      'Labbaikallahumma labbaik, labbaika la syarika laka labbaik, innal-hamda wan-ni\'mata laka wal-mulk, la syarika lak.',
-    basis: 'Sahih Bukhari 1549 / Muslim 1184. Stop Talbiyah upon starting Tawaf.',
+      'Labbaikallāhumma labbaik, labbaika lā syarīka laka labbaik, innal-hamda wan-ni‘mata laka wal-mulk, lā syarīka lak.',
+    basis:
+      'HR. Bukhari no. 1549 & Muslim no. 1184; HR. Abu Dawud no. 1814 & Tirmidzi no. 829 (recommended for men to recite clearly aloud). Stop Talbiyah upon starting Tawaf.',
     geminiPrompt:
-      'Give authentic sunnah variations or accompanying shalawat and du\'a recited after Talbiyah in Mazhab Syafi\'i from Miqat until reaching Masjidil Haram. Include Arabic with harakat, Latin, translation, and hadith grading.'
+      "Give authentic sunnah variations or accompanying shalawat and du'a recited after Talbiyah in Mazhab Syafi'i from Miqat until reaching Masjidil Haram. Include Arabic with harakat, Latin, translation, and hadith grading."
+  },
+  {
+    id: 'dua-jama-takhir-maghrib',
+    moment: "Jama' Ta'khir Qashar Maghrib & Isya (Kereta -> Makkah)",
+    days: [4],
+    arabic: 'نَوَيْتُ تَأْخِيْرَ الْمَغْرِبِ إِلَى الْعِشَاءِ جَمْعَ تَأْخِيْرٍ لِلّٰهِ تَعَالَى',
+    latin: 'Nawaitu ta’khīral-maghribi ilal-‘isyā’i jam‘a ta’khīrin lillāhi ta‘ālā.',
+    variants: [
+      {
+        label: 'Niat Menunda Maghrib (Di Kereta Saat Waktu Maghrib Masuk)',
+        arabic: 'نَوَيْتُ تَأْخِيْرَ الْمَغْرِبِ إِلَى الْعِشَاءِ جَمْعَ تَأْخِيْرٍ لِلّٰهِ تَعَالَى',
+        latin: 'Nawaitu ta’khīral-maghribi ilal-‘isyā’i jam‘a ta’khīrin lillāhi ta‘ālā.',
+        translation: '"Saya niat menunda shalat Maghrib ke waktu Isya sebagai jama\' ta\'khir karena Allah Ta\'ala."'
+      },
+      {
+        label: 'Shalat Maghrib 3 Rakaat (Setiba di Masjidil Haram)',
+        arabic:
+          'أُصَلِّي فَرْضَ الْمَغْرِبِ ثَلَاثَ رَكَعَاتٍ مَجْمُوْعًا بِالْعِشَاءِ جَمْعَ تَأْخِيْرٍ لِلّٰهِ تَعَالَى',
+        latin:
+          'Ushallī fardhal-maghribi tsalātsa raka‘ātin majmū‘an bil-‘isyā’i jam‘a ta’khīrin lillāhi ta‘ālā.',
+        translation:
+          '"Saya niat shalat fardhu Maghrib tiga rakaat di-jama\' ta\'khir bersama Isya karena Allah Ta\'ala."'
+      },
+      {
+        label: 'Shalat Isya 2 Rakaat Qashar',
+        arabic:
+          'أُصَلِّي فَرْضَ الْعِشَاءِ رَكْعَتَيْنِ قَصْرًا مَجْمُوْعًا بِالْمَغْرِبِ جَمْعَ تَأْخِيْرٍ لِلّٰهِ تَعَالَى',
+        latin:
+          'Ushallī fardhal-‘isyā’i rak‘ataini qashran majmū‘an bil-maghribi jam‘a ta’khīrin lillāhi ta‘ālā.',
+        translation:
+          '"Saya niat shalat fardhu Isya dua rakaat secara qashar, di-jama\' ta\'khir bersama Maghrib karena Allah Ta\'ala."'
+      }
+    ],
+    basis:
+      "Al-Majmu' Imam an-Nawawi: two validity conditions — (1) intend ta'khir in heart before Maghrib expires on the train, (2) remain in musafir status until both prayers finish. Add مَأْمُوْمًا / إِمَامًا if in congregation. If staying in Makkah 4+ full days (excluding arrival/departure), replace رَكْعَتَيْنِ قَصْرًا with أَرْبَعَ رَكَعَاتٍ (4 rakaat).",
+    geminiPrompt:
+      "Explain the Mazhab Syafi'i validity conditions for Jama' Ta'khir Maghrib & Isya while riding the Haramain train from Madinah to Makkah, including the 4-full-day stay threshold for Isya qashar."
   },
   {
     id: 'dua-entering-mosque',

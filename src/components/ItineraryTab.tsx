@@ -1,19 +1,29 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  BellSimpleRinging,
   CaretDown,
   CaretUp,
   Check,
   Clock,
   CoatHanger,
+  Footprints,
   SunHorizon,
   WarningCircle
 } from '@phosphor-icons/react';
 import { BARAKAH_TIPS, TRIP_DAYS } from '../data/itinerary';
+import {
+  buildMergedTimeline,
+  getDayPrayerPlan,
+  getNextPrayerInfo
+} from '../utils/prayerTimes';
+
+type TimelineFilter = 'all' | 'schedule' | 'prayers';
 
 interface ItineraryTabProps {
   travelerName: string;
   selectedDayIndex: number;
+  nowMs: number;
   onSelectDay: (dayIndex: number) => void;
   checkedPrepIds: string[];
   onTogglePrep: (id: string) => void;
@@ -23,17 +33,40 @@ interface ItineraryTabProps {
 export function ItineraryTab({
   travelerName,
   selectedDayIndex,
+  nowMs,
   onSelectDay,
   checkedPrepIds,
   onTogglePrep,
   onOpenDua
 }: ItineraryTabProps) {
   const [barakahOpen, setBarakahOpen] = useState(false);
+  const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>('all');
 
   const day = TRIP_DAYS[selectedDayIndex] ?? TRIP_DAYS[0];
   const prepTasks = day.items.filter((i) => i.isPrepTask);
   const prepsDone = prepTasks.filter((i) => checkedPrepIds.includes(i.id)).length;
   const firstLinkedItem = day.items.find((i) => i.linkedDuaId);
+
+  const prayerPlan = useMemo(
+    () => getDayPrayerPlan(day.dayIndex, day.dateIso),
+    [day.dayIndex, day.dateIso]
+  );
+
+  const nextPrayer = useMemo(
+    () => getNextPrayerInfo(prayerPlan, nowMs, day.dateIso),
+    [prayerPlan, nowMs, day.dateIso]
+  );
+
+  const mergedTimeline = useMemo(() => buildMergedTimeline(day), [day]);
+
+  const activeFilter: TimelineFilter = prayerPlan ? timelineFilter : 'all';
+  const visibleTimeline = mergedTimeline.filter((entry) => {
+    if (activeFilter === 'schedule') return entry.kind === 'itinerary';
+    if (activeFilter === 'prayers') return entry.kind !== 'itinerary';
+    return true;
+  });
+
+  const prayerEventCount = mergedTimeline.filter((e) => e.kind !== 'itinerary').length;
 
   return (
     <div className="space-y-3">
@@ -138,13 +171,211 @@ export function ItineraryTab({
         </div>
       </section>
 
-      {/* Day Timeline Feed (16px tinted rows, 10px gap) */}
+      {/* Compact 5-Prayer Summary Strip (Saudi days only) */}
+      {prayerPlan && (
+        <section
+          aria-label="Daily prayer times"
+          style={{ boxShadow: 'var(--elevation-level-1)' }}
+          className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                {prayerPlan.cityLabel}
+              </span>
+              {prayerPlan.syuruqSlot && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[var(--color-foreground-muted)]">
+                  <SunHorizon size={11} weight="bold" aria-hidden="true" />
+                  Syuruq {prayerPlan.syuruqSlot.timeLabel}
+                </span>
+              )}
+            </div>
+
+            {nextPrayer && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-warning-subtle)] px-2.5 py-0.5 text-[10px] font-bold tabular-nums text-[var(--color-warning)]">
+                Next: {nextPrayer.label} {nextPrayer.inLabel}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+            {prayerPlan.slots.map((slot) => {
+              const isNext = nextPrayer?.key === slot.key;
+              return (
+                <div
+                  key={slot.key}
+                  className="flex flex-col items-center rounded-[12px] border px-1 py-2 text-center"
+                  style={{
+                    backgroundColor: isNext
+                      ? 'var(--color-primary-subtle)'
+                      : slot.active
+                        ? 'var(--color-surface-muted)'
+                        : 'transparent',
+                    borderColor: isNext ? 'var(--color-primary)' : 'var(--color-border)',
+                    opacity: slot.active ? 1 : 0.45
+                  }}
+                >
+                  <span className="text-[9px] font-bold uppercase tracking-wide text-[var(--color-foreground-muted)]">
+                    {slot.label === "Shalat Jum'at" ? "Jum'at" : slot.label}
+                  </span>
+                  <span className="mt-0.5 text-[12px] font-extrabold tabular-nums text-[var(--color-foreground)]">
+                    {slot.timeLabel}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="mt-2 text-[10px] font-semibold text-[var(--color-foreground-muted)]">
+            Umm al-Qura (AST) · Offline (±1 min) · Includes 30m mosque reminders below
+          </p>
+        </section>
+      )}
+
+      {/* Timeline Filter Pills (when prayers are present) */}
+      {prayerPlan && (
+        <div
+          role="group"
+          aria-label="Filter timeline entries"
+          className="no-scrollbar flex gap-2 overflow-x-auto py-0.5"
+        >
+          {(
+            [
+              { id: 'all', label: `All (${mergedTimeline.length})` },
+              { id: 'schedule', label: `Schedule (${day.items.length})` },
+              { id: 'prayers', label: `Prayers (${prayerEventCount})` }
+            ] as { id: TimelineFilter; label: string }[]
+          ).map((chip) => {
+            const active = activeFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setTimelineFilter(chip.id)}
+                aria-pressed={active}
+                className="flex min-h-[40px] shrink-0 cursor-pointer items-center rounded-full border px-3.5 text-[12px] font-bold transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--color-secondary)' : 'var(--color-surface-card)',
+                  borderColor: active ? 'var(--color-primary)' : 'var(--color-border)',
+                  color: 'var(--color-foreground)'
+                }}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Day Timeline Feed (existing schedule + prayer + -30m reminders interleaved) */}
       <section className="space-y-2.5" aria-label="Timeline items">
         <h2 className="px-1 text-[13px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
-          Timeline ({day.items.length} blocks)
+          Timeline ({visibleTimeline.length} blocks)
         </h2>
 
-        {day.items.map((item) => {
+        {visibleTimeline.map((entry) => {
+          if (entry.kind === 'go-to-mosque') {
+            return (
+              <article
+                key={entry.id}
+                className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-3.5 py-2.5"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex w-[76px] shrink-0 flex-col items-start">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-bold tabular-nums text-[var(--color-foreground)]">
+                      <Footprints size={12} weight="bold" aria-hidden="true" className="text-[var(--color-primary)]" />
+                      {entry.timeLabel}
+                    </span>
+                    <span className="mt-0.5 rounded-full bg-[var(--color-surface-card)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                      -30m · AST
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[12px] font-bold leading-snug text-[var(--color-foreground)]">
+                      Go to {entry.mosqueName} ({entry.prayerLabel})
+                    </h3>
+                    <p className="mt-0.5 text-[11px] font-medium text-[var(--color-foreground-muted)]">
+                      30 min before {entry.prayerLabel} Adzan ({entry.prayerTimeLabel} AST) · {entry.cityName}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            );
+          }
+
+          if (entry.kind === 'prayer') {
+            return (
+              <article
+                key={entry.id}
+                className="rounded-[16px] border px-3.5 py-3"
+                style={{
+                  backgroundColor: 'var(--color-primary-subtle)',
+                  borderColor: 'color-mix(in srgb, var(--color-primary) 28%, var(--color-border))'
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex w-[76px] shrink-0 flex-col items-start">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-extrabold tabular-nums text-[var(--color-primary)]">
+                      <BellSimpleRinging size={12} weight="bold" aria-hidden="true" />
+                      {entry.timeLabel}
+                    </span>
+                    <span className="mt-0.5 rounded-full bg-[var(--color-surface-card)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+                      AST
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="text-[13px] font-bold leading-snug text-[var(--color-foreground)]">
+                        {entry.prayerLabel === "Shalat Jum'at"
+                          ? "Shalat Jum'at Adzan"
+                          : `${entry.prayerLabel} Adzan`}
+                      </h3>
+                      <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--color-on-primary)]">
+                        {entry.cityName}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] font-medium text-[var(--color-foreground-muted)]">
+                      {entry.mosqueName} · Umm al-Qura time
+                    </p>
+                  </div>
+                </div>
+              </article>
+            );
+          }
+
+          if (entry.kind === 'syuruq') {
+            return (
+              <article
+                key={entry.id}
+                className="rounded-[14px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-card)] px-3.5 py-2.5"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex w-[76px] shrink-0 flex-col items-start">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-bold tabular-nums text-[var(--color-foreground-muted)]">
+                      <SunHorizon size={12} weight="bold" aria-hidden="true" />
+                      {entry.timeLabel}
+                    </span>
+                    <span className="mt-0.5 rounded-full bg-[var(--color-surface-muted)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+                      AST
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[12px] font-bold leading-snug text-[var(--color-foreground)]">
+                      Syuruq (Sunrise) · {entry.cityName}
+                    </h3>
+                    <p className="mt-0.5 text-[11px] font-medium text-[var(--color-foreground-muted)]">
+                      Isyraq &amp; Dhuha window opens ~15-20 min after sunrise
+                    </p>
+                  </div>
+                </div>
+              </article>
+            );
+          }
+
+          const item = entry.item;
           const isChecked = item.isPrepTask ? checkedPrepIds.includes(item.id) : false;
           const isWarning = item.alertLevel === 'warning';
 

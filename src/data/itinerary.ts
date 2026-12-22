@@ -228,15 +228,17 @@ export const TRIP_DAYS: DaySchedule[] = [
     dateLabel: 'Wed, Dec 23',
     title: 'Miqat Bir Ali -> 1st Umrah',
     location: 'Madinah -> Makkah',
-    heroSummary: 'Enter Ihram #1 at Bir Ali, ride Haramain train to Makkah, complete 1st Umrah tonight.',
+    heroSummary:
+      'Check-out & bus 14:00 -> Miqat Bir Ali -> Haramain train 16:50 to Makkah (boxed dinner on train) -> 1st Umrah tonight.',
     primaryDressCode: 'Ihram #1',
-    keyAlert: 'Tight 1-hour window from Bir Ali Miqat (15:30) to Haramain train (16:30). Keep wudhu ready.',
+    keyAlert:
+      'Check-out & bus both at 14:00: pack before Nabawi & go down to lobby 15m early (13:45). Train shifted to 16:50; boxed dinner distributed on train. Men must remove underwear before Niat Ihram at Bir Ali.',
     items: [
       {
         id: 'd4-subuh',
         timeLabel: '03:00 - 06:00',
         tz: 'AST',
-        title: 'I\'tikaf & Subuh prep'
+        title: "I'tikaf & Subuh prep"
       },
       {
         id: 'd4-breakfast',
@@ -248,58 +250,99 @@ export const TRIP_DAYS: DaySchedule[] = [
         id: 'd4-luggage',
         timeLabel: '10:00',
         tz: 'AST',
-        title: 'Place large luggage outside room door',
-        details: 'Confirm which bags ride the luggage truck vs carry-on for Haramain train.',
+        title: 'Pack & stage luggage before Nabawi',
+        details:
+          'Pack suitcases before heading to Masjid Nabawi so 14:00 check-out and elevator queues do not delay the bus; confirm luggage truck vs carry-on.',
         alertLevel: 'warning',
         isPrepTask: true
       },
       {
-        id: 'd4-dzuhur',
-        timeLabel: '11:30',
+        id: 'd4-sunnah-ihram-meal',
+        timeLabel: '11:00',
         tz: 'AST',
-        title: 'Dzuhur prep',
-        details: 'Groom, trim nails, and shower with unscented soap before wearing Ihram #1.',
+        title: 'Sunnah Ihram grooming & hotel meal before Dzuhur',
+        details:
+          'Mandi wajib combined with niat mandi sunnah ihram, shave, and trim nails (complete all before Niat Ihram later). Eat at the hotel before walking to Masjid an-Nabawi.',
+        linkedDuaId: 'dua-mandi-ihram',
         isPrepTask: true
       },
       {
-        id: 'd4-lunch',
-        timeLabel: '13:00 - 14:00',
+        id: 'd4-dzuhur',
+        timeLabel: '12:20',
         tz: 'AST',
-        title: 'Hotel lunch'
+        title: "Dzuhur (4 rakaat) & Ashar Jama' Taqdim at Masjid Nabawi",
+        details:
+          "Pray Dzuhur 4 rakaat behind the Nabawi imam (no need to wear Ihram cloth yet), then continue Ashar Jama' Taqdim. Syafi'i mu'tamad note: Nabawi is inside Madinah city bounds, so 4-rakaat Ashar (without qashar) is safer here.",
+        alertLevel: 'info',
+        linkedDuaId: 'dua-jama-taqdim-dzuhur',
+        isPrepTask: true
+      },
+      {
+        id: 'd4-checkout-ihram',
+        timeLabel: '13:00 - 13:45',
+        tz: 'AST',
+        title: 'Change into Ihram #1 & head to lobby early (13:45)',
+        details:
+          'Return to hotel to put on Ihram #1 (men may still wear underwear from the hotel until Bir Ali). Descend to the lobby 15 min before 14:00 to beat elevator queues and key handover.',
+        dressCode: 'Ihram #1',
+        alertLevel: 'warning',
+        isPrepTask: true
       },
       {
         id: 'd4-miqat',
-        timeLabel: '15:30',
+        timeLabel: '14:00',
         tz: 'AST',
-        title: 'Depart to Miqat Dzul Hulaifah (Bir Ali)',
-        details: 'Already wearing Ihram #1. Speak Niat Umrah and begin Talbiyah.',
+        title: 'Check-out 14:00 & bus to Miqat Bir Ali (Niat Umrah & Talbiyah)',
+        details:
+          "Hotel check-out & bus departure both at 14:00 to Miqat Bir Ali. Men MUST remove underwear before speaking Niat Umrah, then recite Talbiyah clearly aloud. (Muthawwif's Madinah boxed dinner is distributed on the train.)",
         dressCode: 'Ihram #1',
         alertLevel: 'warning',
         linkedDuaId: 'dua-niat-umrah',
         isPrepTask: true
       },
       {
-        id: 'd4-train',
-        timeLabel: '16:30',
+        id: 'd4-station',
+        timeLabel: '16:00',
         tz: 'AST',
-        title: 'Depart Madinah -> Makkah via Haramain Train',
-        details: 'Tight 1-hour window from Miqat; keep wudhu and sling bag ready.',
-        alertLevel: 'warning',
+        title: 'Arrive Madinah Haramain Train Station (~50 min buffer)',
+        details:
+          'Finish at Bir Ali and arrive at the station around 16:00 (~50 min buffer before 16:50 departure). Keep wudhu & carry-on ready.'
+      },
+      {
+        id: 'd4-train',
+        timeLabel: '16:50',
+        tz: 'AST',
+        title: 'Haramain Train Madinah -> Makkah & boxed dinner on board',
+        details:
+          'Train shifted from 15:30 to 16:50. Muthawwif distributes Madinah boxed dinner on the train. Keep reciting Talbiyah.',
+        alertLevel: 'info',
         linkedDuaId: 'dua-talbiyah'
       },
       {
-        id: 'd4-checkin',
-        timeLabel: '19:00',
+        id: 'd4-maghrib-takhir',
+        timeLabel: '17:45',
         tz: 'AST',
-        title: 'Check-in Makkah hotel & dinner',
-        details: 'Ihram prohibitions active; hold your spouse\'s sleeve or bag strap in crowds to protect wudhu.',
-        linkedDuaId: 'ruling-tawaf-wudhu'
+        title: "Niat Jama' Ta'khir Maghrib (on the train)",
+        details:
+          "When Maghrib enters on the train, you MUST hold Niat Jama' Ta'khir in your heart before Maghrib time ends (valid while musafir status continues through both prayers).",
+        alertLevel: 'warning',
+        linkedDuaId: 'dua-jama-takhir-maghrib',
+        isPrepTask: true
+      },
+      {
+        id: 'd4-checkin',
+        timeLabel: '19:15',
+        tz: 'AST',
+        title: "Arrive Makkah & Jama' Ta'khir Qashar Maghrib (3) + Isya (2)",
+        details:
+          'At Masjidil Haram, pray solo or with group (outside main imam): Maghrib 3 rakaat, then Isya qashar 2 rakaat (valid for 3 full days Dec 24-26; pray 4 if staying 4+ full days). Guard wudhu in crowds.',
+        linkedDuaId: 'dua-jama-takhir-maghrib'
       },
       {
         id: 'd4-umrah1',
         timeLabel: '20:30',
         tz: 'AST',
-        title: '1st Umrah (Tawaf, Sa\'i, Tahallul)',
+        title: "1st Umrah (Tawaf, Sa'i, Tahallul)",
         details: 'Verify all 5 Rukun in order; exit Ihram with Tahallul.',
         alertLevel: 'info',
         linkedDuaId: 'dua-hajar-aswad',
