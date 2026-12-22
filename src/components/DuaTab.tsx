@@ -46,14 +46,20 @@ interface DuaTabProps {
   onResetDzikr: (id: string) => void;
   onResetDzikrGroup: (ids: string[]) => void;
   duaTitipanItems: DuaTitipanItem[];
-  onAddDuaTitipan: (input: { requester: string; duaText: string; notes?: string }) => void;
+  onAddDuaTitipan: (input: {
+    requester: string;
+    duaText: string;
+    notes?: string;
+    isSelf?: boolean;
+  }) => void;
   onEditDuaTitipan: (
     id: string,
-    input: { requester: string; duaText: string; notes?: string }
+    input: { requester: string; duaText: string; notes?: string; isSelf?: boolean }
   ) => void;
   onToggleDuaTitipanPrayed: (id: string) => void;
   onResetAllDuaTitipanChecks: () => void;
   onDeleteDuaTitipan: (id: string) => void;
+  onReorderDuaTitipan: (sourceId: string, targetId: string) => void;
   onOpenBulkImportDuaTitipan: () => void;
   highlightId: string | null;
   onClearHighlight: () => void;
@@ -82,6 +88,7 @@ export function DuaTab({
   onToggleDuaTitipanPrayed,
   onResetAllDuaTitipanChecks,
   onDeleteDuaTitipan,
+  onReorderDuaTitipan,
   onOpenBulkImportDuaTitipan,
   highlightId,
   onClearHighlight
@@ -417,7 +424,7 @@ export function DuaTab({
                 onClick={() => setDayFilter('all')}
                 className="mt-3 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] bg-[var(--color-secondary)] px-4 text-[13px] font-bold text-[var(--color-foreground)]"
               >
-                Show all 10 du&apos;a cards
+                Show all {DUA_CARDS.length} du&apos;a cards
               </button>
             </div>
           ) : (
@@ -451,21 +458,57 @@ export function DuaTab({
                     </div>
                   </div>
 
-                  <div className="mt-3 rounded-[16px] bg-[var(--color-surface-muted)] p-4">
-                    <p
-                      lang="ar"
-                      dir="rtl"
-                      style={{ fontSize: `${arabicPx}px` }}
-                      className="arabic-text text-[var(--color-foreground)]"
-                    >
-                      {card.arabic}
-                    </p>
-                  </div>
+                  {card.variants && card.variants.length > 0 ? (
+                    <div className="mt-3 space-y-3">
+                      {card.variants.map((variant, vIdx) => (
+                        <div
+                          key={variant.label}
+                          className={
+                            vIdx > 0 ? 'border-t border-[var(--color-border)] pt-3' : ''
+                          }
+                        >
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+                            {variant.label}
+                          </span>
+                          <div className="mt-1.5 rounded-[16px] bg-[var(--color-surface-muted)] p-4">
+                            <p
+                              lang="ar"
+                              dir="rtl"
+                              style={{ fontSize: `${arabicPx}px` }}
+                              className="arabic-text text-[var(--color-foreground)]"
+                            >
+                              {variant.arabic}
+                            </p>
+                          </div>
+                          <p className="mt-2.5 text-[13px] font-semibold italic leading-relaxed text-[var(--color-foreground)]">
+                            {variant.latin}
+                          </p>
+                          <p className="mt-1 text-[12px] font-medium leading-relaxed text-[var(--color-foreground-muted)]">
+                            {variant.translation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mt-3 rounded-[16px] bg-[var(--color-surface-muted)] p-4">
+                        <p
+                          lang="ar"
+                          dir="rtl"
+                          style={{ fontSize: `${arabicPx}px` }}
+                          className="arabic-text text-[var(--color-foreground)]"
+                        >
+                          {card.arabic}
+                        </p>
+                      </div>
 
-                  <p className="mt-3 text-[13px] font-semibold italic leading-relaxed text-[var(--color-foreground)]">
-                    {card.latin}
-                  </p>
-                  <p className="mt-1.5 text-[12px] font-medium leading-relaxed text-[var(--color-foreground-muted)]">
+                      <p className="mt-3 text-[13px] font-semibold italic leading-relaxed text-[var(--color-foreground)]">
+                        {card.latin}
+                      </p>
+                    </>
+                  )}
+
+                  <p className="mt-2 text-[12px] font-medium leading-relaxed text-[var(--color-foreground-muted)]">
                     {card.basis}
                   </p>
 
@@ -615,12 +658,14 @@ export function DuaTab({
       {section === 'dua' && duaSubFilter === 'titipan' && (
         <section aria-label="Du'a titipan from home">
           <DuaTitipanSection
+            travelerName={travelerName}
             items={duaTitipanItems}
             onAdd={onAddDuaTitipan}
             onEdit={onEditDuaTitipan}
             onTogglePrayed={onToggleDuaTitipanPrayed}
             onResetAllChecks={onResetAllDuaTitipanChecks}
             onDelete={onDeleteDuaTitipan}
+            onReorder={onReorderDuaTitipan}
             onOpenBulkImport={onOpenBulkImportDuaTitipan}
           />
         </section>

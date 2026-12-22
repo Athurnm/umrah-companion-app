@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Copy, DeviceMobile, UploadSimple } from '@phosphor-icons/react';
+import {
+  ArrowCounterClockwise,
+  Check,
+  Copy,
+  DeviceMobile,
+  UploadSimple
+} from '@phosphor-icons/react';
 import { copyTextWithFallback } from '../utils/clipboard';
 import { ModalDialog } from './ModalDialog';
 
@@ -10,6 +16,8 @@ interface BackupModalProps {
   onUpdateName: (name: string) => void;
   isStandalone: boolean;
   onOpenInstallGuide: () => void;
+  modifiedDefaultPackingCount: { deleted: number; edited: number };
+  onRestoreDefaultPacking: () => void;
   exportJson: () => string;
   importJson: (raw: string) => { ok: true } | { ok: false; error: string };
 }
@@ -21,6 +29,8 @@ export function BackupModal({
   onUpdateName,
   isStandalone,
   onOpenInstallGuide,
+  modifiedDefaultPackingCount,
+  onRestoreDefaultPacking,
   exportJson,
   importJson
 }: BackupModalProps) {
@@ -29,12 +39,16 @@ export function BackupModal({
   const [restoreText, setRestoreText] = useState('');
   const [copied, setCopied] = useState(false);
   const [showManualExport, setShowManualExport] = useState(false);
+  const [confirmRestoreDefaults, setConfirmRestoreDefaults] = useState(false);
+  const [defaultsRestoredMsg, setDefaultsRestoredMsg] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     if (open) {
       setNameInput(travelerName);
       setNameSaved(false);
+      setConfirmRestoreDefaults(false);
+      setDefaultsRestoredMsg(false);
     }
   }, [open, travelerName]);
 
@@ -73,6 +87,12 @@ export function BackupModal({
     }
   };
 
+  const { deleted, edited } = modifiedDefaultPackingCount;
+  const hasModifiedDefaults = deleted > 0 || edited > 0;
+  const modifiedParts: string[] = [];
+  if (deleted > 0) modifiedParts.push(`${deleted} deleted`);
+  if (edited > 0) modifiedParts.push(`${edited} edited`);
+
   return (
     <ModalDialog open={open} title="Profile & Backup" onClose={onClose}>
       <div className="space-y-4">
@@ -98,7 +118,7 @@ export function BackupModal({
             />
             <button
               type="submit"
-              className="flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-[var(--color-secondary)] border border-[var(--color-border)] px-3.5 text-[12px] font-bold text-[var(--color-foreground)] active:opacity-80"
+              className="flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-3.5 text-[12px] font-bold text-[var(--color-foreground)] active:opacity-80"
             >
               {nameSaved ? (
                 <>
@@ -124,6 +144,59 @@ export function BackupModal({
             </button>
           )}
         </form>
+
+        {/* Restore Default Packing Items */}
+        {(hasModifiedDefaults || defaultsRestoredMsg) && (
+          <div className="space-y-2 border-b border-[var(--color-border)] pb-4">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+              Default Packing Items
+            </span>
+            {defaultsRestoredMsg ? (
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-[12px] bg-[var(--color-success-subtle)] px-3 py-2 text-[12px] font-semibold text-[var(--color-primary)]"
+              >
+                <Check size={16} weight="bold" aria-hidden="true" />
+                Default packing items restored. Custom items kept intact.
+              </p>
+            ) : confirmRestoreDefaults ? (
+              <div className="space-y-2 rounded-[12px] bg-[var(--color-warning-subtle)] p-3">
+                <p className="text-[12px] font-semibold text-[var(--color-foreground)]">
+                  Restore {modifiedParts.join(' · ')} default packing items? Your custom items and titipan will not be affected.
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRestoreDefaults(false)}
+                    className="min-h-[40px] flex-1 cursor-pointer rounded-[10px] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRestoreDefaultPacking();
+                      setConfirmRestoreDefaults(false);
+                      setDefaultsRestoredMsg(true);
+                    }}
+                    className="min-h-[40px] flex-1 cursor-pointer rounded-[10px] bg-[var(--color-primary)] px-3 text-[12px] font-bold text-[var(--color-on-primary)]"
+                  >
+                    Restore Defaults
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmRestoreDefaults(true)}
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-secondary)] px-4 text-[12px] font-bold text-[var(--color-foreground)] active:opacity-80"
+              >
+                <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" />
+                Restore Default Packing Items ({modifiedParts.join(' · ')})
+              </button>
+            )}
+          </div>
+        )}
 
         <p className="text-[13px] leading-relaxed text-[var(--color-foreground-muted)]">
           All data stays in your phone browser storage (<code>umrah_pwa_v1</code>). Copy a JSON snapshot to Notes or WhatsApp before boarding as an offline safety copy.
@@ -163,7 +236,7 @@ export function BackupModal({
           </div>
         )}
 
-        <div className="border-t border-[var(--color-border)] pt-4 space-y-2.5">
+        <div className="space-y-2.5 border-t border-[var(--color-border)] pt-4">
           <label htmlFor="restore-json-input" className="block text-[11px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
             Restore from JSON Snapshot
           </label>
