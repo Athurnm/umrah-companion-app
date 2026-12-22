@@ -4,6 +4,8 @@ import type {
   ArabicFontScale,
   DuaTitipanItem,
   PackingCategory,
+  PackingItem,
+  PackingItemOverride,
   PersistedState,
   TitipanItem
 } from '../types';
@@ -16,6 +18,145 @@ const DEFAULT_CHECKED_PACKING_IDS = SEED_PACKING_ITEMS.filter((item) => item.def
 );
 
 const FONT_SCALES: ArabicFontScale[] = ['sm', 'md', 'lg', 'xl'];
+
+const VALID_PACKING_CATEGORIES = new Set<PackingCategory>([
+  'pre-departure',
+  'already-bought',
+  'uniforms-ihram',
+  'sling-bag',
+  'cabin-bag',
+  'checked-bag'
+]);
+
+const PERSONAL_DUA_LABELS = new Set<string>([
+  'me',
+  'myself',
+  'self',
+  'my dua',
+  "my du'a",
+  'personal',
+  'personal note',
+  'saya',
+  'pribadi',
+  'diri sendiri',
+  'catatan pribadi',
+  'doa pribadi',
+  'doaku'
+]);
+
+export function isPersonalDuaTitipan(entry: DuaTitipanItem, travelerName: string): boolean {
+  if (entry.isSelf === true) return true;
+  if (entry.isSelf === false) return false;
+  const req = entry.requester.trim().toLowerCase();
+  if (!req) return false;
+  const normalizedTraveler = travelerName.trim().toLowerCase();
+  if (normalizedTraveler && req === normalizedTraveler) return true;
+  return PERSONAL_DUA_LABELS.has(req);
+}
+
+export function reorderIdArray(ids: string[], sourceId: string, targetId: string): string[] {
+  if (sourceId === targetId) return ids;
+  const sourceIndex = ids.indexOf(sourceId);
+  const targetIndex = ids.indexOf(targetId);
+  if (sourceIndex === -1 || targetIndex === -1) return ids;
+  const next = [...ids];
+  const [moved] = next.splice(sourceIndex, 1);
+  next.splice(targetIndex, 0, moved);
+  return next;
+}
+
+export function reorderByIds<T extends { id: string }>(
+  items: T[],
+  sourceId: string,
+  targetId: string
+): T[] {
+  if (sourceId === targetId) return items;
+  const sourceIndex = items.findIndex((item) => item.id === sourceId);
+  const targetIndex = items.findIndex((item) => item.id === targetId);
+  if (sourceIndex === -1 || targetIndex === -1) return items;
+  const next = [...items];
+  const [moved] = next.splice(sourceIndex, 1);
+  next.splice(targetIndex, 0, moved);
+  return next;
+}
+
+export function resolveOrderedPackingItems(
+  seedItems: PackingItem[],
+  customItems: PackingItem[],
+  deletedSeedIds: string[],
+  overrides: Record<string, PackingItemOverride>,
+  order: string[]
+): PackingItem[] {
+  const deletedSet = new Set(deletedSeedIds);
+  const activeSeeds = seedItems
+    .filter((item) => !deletedSet.has(item.id))
+    .map((item) => {
+      const override = overrides[item.id];
+      if (!override) return item;
+      return {
+        ...item,
+        label: override.label,
+        category: override.category,
+        note: override.note,
+        isCustom: false
+      };
+    });
+
+  const combined = [...activeSeeds, ...customItems];
+  if (order.length === 0) return combined;
+
+  const byId = new Map<string, PackingItem>();
+  for (const item of combined) {
+    byId.set(item.id, item);
+  }
+
+  const ordered: PackingItem[] = [];
+  const seen = new Set<string>();
+  for (const id of order) {
+    const item = byId.get(id);
+    if (item && !seen.has(id)) {
+      ordered.push(item);
+      seen.add(id);
+    }
+  }
+  for (const item of combined) {
+    if (!seen.has(item.id)) {
+      ordered.push(item);
+    }
+  }
+  return ordered;
+}
+
+function normalizePackingItemOverrides(raw: unknown): Record<string, PackingItemOverride> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, PackingItemOverride> = {};
+  for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (!id || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const obj = entry as Record<string, unknown>;
+    const label = typeof obj.label === 'string' ? obj.label.trim() : '';
+    const category =
+      typeof obj.category === 'string' && VALID_PACKING_CATEGORIES.has(obj.category as PackingCategory)
+        ? (obj.category as PackingCategory)
+        : null;
+    if (!label || !category) continue;
+    const note = typeof obj.note === 'string' && obj.note.trim() ? obj.note.trim() : undefined;
+    result[id] = note ? { label, category, note } : { label, category };
+  }
+  return result;
+}
+
+function normalizePackingOrder(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim() && !seen.has(item)) {
+      seen.add(item);
+      result.push(item);
+    }
+  }
+  return result;
+}
 
 function normalizeDzikrCounts(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -32,25 +173,31 @@ function normalizeDuaTitipanItems(raw: unknown): DuaTitipanItem[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
-    .map((entry) => ({
-      id: typeof entry.id === 'string' ? entry.id : `dua-titipan-${Date.now()}`,
-      requester: typeof entry.requester === 'string' ? entry.requester : '',
-      duaText: typeof entry.duaText === 'string' ? entry.duaText : '',
-      notes: typeof entry.notes === 'string' && entry.notes.trim() ? entry.notes : undefined,
-      prayed: entry.prayed === true,
-      prayedCount:
-        typeof entry.prayedCount === 'number' && Number.isFinite(entry.prayedCount) && entry.prayedCount >= 0
-          ? Math.floor(entry.prayedCount)
-          : entry.prayed === true
-            ? 1
-            : 0,
-      createdAt:
-        typeof entry.createdAt === 'string' ? entry.createdAt : new Date().toISOString()
-    }))
+    .map((entry) => {
+      const isSelf = typeof entry.isSelf === 'boolean' ? entry.isSelf : undefined;
+      const rawRequester = typeof entry.requester === 'string' ? entry.requester : '';
+      const requester = rawRequester.trim() || (isSelf === true ? "My Du'a" : '');
+      return {
+        id: typeof entry.id === 'string' ? entry.id : `dua-titipan-${Date.now()}`,
+        requester,
+        duaText: typeof entry.duaText === 'string' ? entry.duaText : '',
+        notes: typeof entry.notes === 'string' && entry.notes.trim() ? entry.notes : undefined,
+        ...(isSelf !== undefined ? { isSelf } : {}),
+        prayed: entry.prayed === true,
+        prayedCount:
+          typeof entry.prayedCount === 'number' && Number.isFinite(entry.prayedCount) && entry.prayedCount >= 0
+            ? Math.floor(entry.prayedCount)
+            : entry.prayed === true
+              ? 1
+              : 0,
+        createdAt:
+          typeof entry.createdAt === 'string' ? entry.createdAt : new Date().toISOString()
+      };
+    })
     .filter((entry) => entry.requester.length > 0 && entry.duaText.length > 0);
 }
 
-function createDefaultState(): PersistedState {
+export function createDefaultState(): PersistedState {
   return {
     version: 1,
     travelerName: '',
@@ -58,6 +205,8 @@ function createDefaultState(): PersistedState {
     checkedPackingIds: [...DEFAULT_CHECKED_PACKING_IDS],
     customPackingItems: [],
     deletedSeedPackingIds: [],
+    packingItemOverrides: {},
+    packingOrder: [],
     checkedPrepIds: [],
     titipanItems: [],
     duaTitipanItems: [],
@@ -70,7 +219,7 @@ function createDefaultState(): PersistedState {
   };
 }
 
-function normalizePersistedState(parsed: PersistedState): PersistedState {
+export function normalizePersistedState(parsed: Partial<PersistedState> & { version: 1 }): PersistedState {
   const todayAst = getAstDateIso();
   const savedDate = typeof parsed.dzikrDateIso === 'string' ? parsed.dzikrDateIso : todayAst;
   const isSameDay = savedDate === todayAst;
@@ -80,13 +229,23 @@ function normalizePersistedState(parsed: PersistedState): PersistedState {
     travelerName: typeof parsed.travelerName === 'string' ? parsed.travelerName : '',
     onboardingCompleted:
       typeof parsed.onboardingCompleted === 'boolean' ? parsed.onboardingCompleted : false,
-    deletedSeedPackingIds: Array.isArray(parsed.deletedSeedPackingIds)
-      ? parsed.deletedSeedPackingIds
+    checkedPackingIds: Array.isArray(parsed.checkedPackingIds)
+      ? parsed.checkedPackingIds.filter((id): id is string => typeof id === 'string')
       : [],
+    customPackingItems: Array.isArray(parsed.customPackingItems) ? parsed.customPackingItems : [],
+    deletedSeedPackingIds: Array.isArray(parsed.deletedSeedPackingIds)
+      ? parsed.deletedSeedPackingIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    packingItemOverrides: normalizePackingItemOverrides(parsed.packingItemOverrides),
+    packingOrder: normalizePackingOrder(parsed.packingOrder),
+    checkedPrepIds: Array.isArray(parsed.checkedPrepIds)
+      ? parsed.checkedPrepIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    titipanItems: Array.isArray(parsed.titipanItems) ? parsed.titipanItems : [],
     tawafLapCount: typeof parsed.tawafLapCount === 'number' ? parsed.tawafLapCount : 0,
     saiLapCount: typeof parsed.saiLapCount === 'number' ? parsed.saiLapCount : 0,
-    arabicFontScale: FONT_SCALES.includes(parsed.arabicFontScale)
-      ? parsed.arabicFontScale
+    arabicFontScale: FONT_SCALES.includes(parsed.arabicFontScale as ArabicFontScale)
+      ? (parsed.arabicFontScale as ArabicFontScale)
       : 'md',
     duaTitipanItems: normalizeDuaTitipanItems(parsed.duaTitipanItems),
     dzikrCounts: isSameDay ? normalizeDzikrCounts(parsed.dzikrCounts) : {},
@@ -94,7 +253,7 @@ function normalizePersistedState(parsed: PersistedState): PersistedState {
   };
 }
 
-function isValidPersistedState(raw: unknown): raw is PersistedState {
+export function isValidPersistedState(raw: unknown): raw is PersistedState {
   if (!raw || typeof raw !== 'object') return false;
   const obj = raw as Record<string, unknown>;
   if (obj.version !== 1) return false;
@@ -117,8 +276,9 @@ function loadInitialState(): PersistedState {
     if (isValidPersistedState(parsed)) {
       return normalizePersistedState(parsed);
     }
+    // Never overwrite existing unrecognized storage data automatically
   } catch {
-    // Corrupted storage falls back safely without crashing app
+    // Corrupted storage falls back safely in memory without overwriting localStorage
   }
   return createDefaultState();
 }
@@ -229,8 +389,94 @@ export function useAppState() {
       updateState((prev) => ({
         ...prev,
         customPackingItems: prev.customPackingItems.filter((item) => item.id !== id),
-        checkedPackingIds: prev.checkedPackingIds.filter((x) => x !== id)
+        checkedPackingIds: prev.checkedPackingIds.filter((x) => x !== id),
+        packingOrder: prev.packingOrder.filter((x) => x !== id)
       }));
+    },
+    [updateState]
+  );
+
+  const editPackingItem = useCallback(
+    (id: string, input: { label: string; category: PackingCategory; note?: string }) => {
+      const label = input.label.trim();
+      if (!label) return;
+      const note = input.note?.trim() || undefined;
+      updateState((prev) => {
+        const isCustom = prev.customPackingItems.some((item) => item.id === id);
+        if (isCustom) {
+          return {
+            ...prev,
+            customPackingItems: prev.customPackingItems.map((item) =>
+              item.id === id ? { ...item, label, category: input.category, note } : item
+            )
+          };
+        }
+        return {
+          ...prev,
+          packingItemOverrides: {
+            ...prev.packingItemOverrides,
+            [id]: note ? { label, category: input.category, note } : { label, category: input.category }
+          }
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const deletePackingItem = useCallback(
+    (id: string) => {
+      updateState((prev) => {
+        const isCustom = prev.customPackingItems.some((item) => item.id === id);
+        if (isCustom) {
+          return {
+            ...prev,
+            customPackingItems: prev.customPackingItems.filter((item) => item.id !== id),
+            checkedPackingIds: prev.checkedPackingIds.filter((x) => x !== id),
+            packingOrder: prev.packingOrder.filter((x) => x !== id)
+          };
+        }
+        const nextOverrides = { ...prev.packingItemOverrides };
+        delete nextOverrides[id];
+        const nextDeleted = prev.deletedSeedPackingIds.includes(id)
+          ? prev.deletedSeedPackingIds
+          : [...prev.deletedSeedPackingIds, id];
+        return {
+          ...prev,
+          deletedSeedPackingIds: nextDeleted,
+          packingItemOverrides: nextOverrides,
+          checkedPackingIds: prev.checkedPackingIds.filter((x) => x !== id),
+          packingOrder: prev.packingOrder.filter((x) => x !== id)
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const restoreDefaultPackingItems = useCallback(() => {
+    updateState((prev) => ({
+      ...prev,
+      deletedSeedPackingIds: [],
+      packingItemOverrides: {}
+    }));
+  }, [updateState]);
+
+  const reorderPackingItems = useCallback(
+    (sourceId: string, targetId: string) => {
+      if (sourceId === targetId) return;
+      updateState((prev) => {
+        const currentOrderedIds = resolveOrderedPackingItems(
+          SEED_PACKING_ITEMS,
+          prev.customPackingItems,
+          prev.deletedSeedPackingIds,
+          prev.packingItemOverrides,
+          prev.packingOrder
+        ).map((item) => item.id);
+        const nextOrder = reorderIdArray(currentOrderedIds, sourceId, targetId);
+        return {
+          ...prev,
+          packingOrder: nextOrder
+        };
+      });
     },
     [updateState]
   );
@@ -346,9 +592,21 @@ export function useAppState() {
     [updateState]
   );
 
+  const reorderTitipanItems = useCallback(
+    (sourceId: string, targetId: string) => {
+      if (sourceId === targetId) return;
+      updateState((prev) => ({
+        ...prev,
+        titipanItems: reorderByIds(prev.titipanItems, sourceId, targetId)
+      }));
+    },
+    [updateState]
+  );
+
   const addDuaTitipanItem = useCallback(
-    (input: { requester: string; duaText: string; notes?: string }) => {
-      const req = input.requester.trim();
+    (input: { requester: string; duaText: string; notes?: string; isSelf?: boolean }) => {
+      const isSelf = input.isSelf === true;
+      const req = input.requester.trim() || (isSelf ? "My Du'a" : '');
       const text = input.duaText.trim();
       if (!req || !text) return;
       const newEntry: DuaTitipanItem = {
@@ -356,6 +614,7 @@ export function useAppState() {
         requester: req,
         duaText: text,
         notes: input.notes?.trim() || undefined,
+        ...(input.isSelf !== undefined ? { isSelf: input.isSelf } : {}),
         prayed: false,
         prayedCount: 0,
         createdAt: new Date().toISOString()
@@ -369,13 +628,17 @@ export function useAppState() {
   );
 
   const addBulkDuaTitipan = useCallback(
-    (entries: Array<{ requester: string; duaText: string; notes?: string }>) => {
+    (entries: Array<{ requester: string; duaText: string; notes?: string; isSelf?: boolean }>) => {
       const valid = entries
-        .map((entry) => ({
-          requester: entry.requester.trim(),
-          duaText: entry.duaText.trim(),
-          notes: entry.notes?.trim() || undefined
-        }))
+        .map((entry) => {
+          const isSelf = entry.isSelf === true;
+          return {
+            requester: entry.requester.trim() || (isSelf ? "My Du'a" : ''),
+            duaText: entry.duaText.trim(),
+            notes: entry.notes?.trim() || undefined,
+            isSelf: entry.isSelf
+          };
+        })
         .filter((entry) => entry.requester.length > 0 && entry.duaText.length > 0);
       if (valid.length === 0) return;
       const now = Date.now();
@@ -385,6 +648,7 @@ export function useAppState() {
         requester: entry.requester,
         duaText: entry.duaText,
         notes: entry.notes,
+        ...(entry.isSelf !== undefined ? { isSelf: entry.isSelf } : {}),
         prayed: false,
         prayedCount: 0,
         createdAt
@@ -398,8 +662,12 @@ export function useAppState() {
   );
 
   const editDuaTitipanItem = useCallback(
-    (id: string, input: { requester: string; duaText: string; notes?: string }) => {
-      const req = input.requester.trim();
+    (
+      id: string,
+      input: { requester: string; duaText: string; notes?: string; isSelf?: boolean }
+    ) => {
+      const isSelf = input.isSelf === true;
+      const req = input.requester.trim() || (isSelf ? "My Du'a" : '');
       const text = input.duaText.trim();
       if (!req || !text) return;
       updateState((prev) => ({
@@ -410,7 +678,8 @@ export function useAppState() {
                 ...entry,
                 requester: req,
                 duaText: text,
-                notes: input.notes?.trim() || undefined
+                notes: input.notes?.trim() || undefined,
+                ...(input.isSelf !== undefined ? { isSelf: input.isSelf } : {})
               }
             : entry
         )
@@ -454,6 +723,17 @@ export function useAppState() {
       updateState((prev) => ({
         ...prev,
         duaTitipanItems: prev.duaTitipanItems.filter((entry) => entry.id !== id)
+      }));
+    },
+    [updateState]
+  );
+
+  const reorderDuaTitipanItems = useCallback(
+    (sourceId: string, targetId: string) => {
+      if (sourceId === targetId) return;
+      updateState((prev) => ({
+        ...prev,
+        duaTitipanItems: reorderByIds(prev.duaTitipanItems, sourceId, targetId)
       }));
     },
     [updateState]
@@ -582,18 +862,24 @@ export function useAppState() {
     addCustomPackingItem,
     addBulkCustomPacking,
     removeCustomPackingItem,
+    editPackingItem,
+    deletePackingItem,
+    restoreDefaultPackingItems,
+    reorderPackingItems,
     addTitipanItem,
     addBulkTitipan,
     editTitipanItem,
     toggleTitipanBought,
     toggleTitipanPacked,
     deleteTitipanItem,
+    reorderTitipanItems,
     addDuaTitipanItem,
     addBulkDuaTitipan,
     editDuaTitipanItem,
     toggleDuaTitipanPrayed,
     resetAllDuaTitipanChecks,
     deleteDuaTitipanItem,
+    reorderDuaTitipanItems,
     stepArabicFont,
     incrementTawaf,
     resetTawaf,

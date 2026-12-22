@@ -46,6 +46,12 @@ export interface PackingItem {
   isCustom?: boolean;
 }
 
+export interface PackingItemOverride {
+  label: string;
+  category: PackingCategory;
+  note?: string;
+}
+
 export interface TitipanItem {
   id: string;
   requester: string;
@@ -62,9 +68,17 @@ export interface DuaTitipanItem {
   requester: string;
   duaText: string;
   notes?: string;
+  isSelf?: boolean;
   prayed: boolean;
   prayedCount: number;
   createdAt: string;
+}
+
+export interface DuaVariant {
+  label: string;
+  arabic: string;
+  latin: string;
+  translation: string;
 }
 
 export interface DuaCard {
@@ -75,6 +89,7 @@ export interface DuaCard {
   latin: string;
   basis: string;
   geminiPrompt: string;
+  variants?: DuaVariant[];
 }
 
 export interface FiqhRuling {
@@ -87,11 +102,21 @@ export interface FiqhRuling {
   geminiPrompt: string;
 }
 
+export interface ShalatDoaScript {
+  title: string;
+  arabic: string;
+  latin: string;
+  translation: string;
+  basis: string;
+}
+
 export interface ShalatSunnahGuide {
   id: string;
   name: string;
-  scope: 'location' | 'general';
+  scope: 'trip' | 'daily-mosque' | 'occasional';
   locationBadge?: string;
+  cadenceBadge?: string;
+  fiqhNote?: string;
   days: number[];
   rakaat: string;
   bestTime: string;
@@ -102,13 +127,8 @@ export interface ShalatSunnahGuide {
     translation: string;
   };
   howToSteps: string[];
-  doa: {
-    title: string;
-    arabic: string;
-    latin: string;
-    translation: string;
-    basis: string;
-  };
+  doa: ShalatDoaScript;
+  extraDoas?: ShalatDoaScript[];
 }
 
 export type BulkParseTarget = 'auto' | 'dua-titipan' | 'oleh-oleh' | 'packing';
@@ -117,6 +137,7 @@ export interface ParsedDuaTitipanDraft {
   requester: string;
   duaText: string;
   notes?: string;
+  isSelf?: boolean;
 }
 
 export interface ParsedTitipanDraft {
@@ -161,6 +182,8 @@ export interface PersistedState {
   checkedPackingIds: string[];
   customPackingItems: PackingItem[];
   deletedSeedPackingIds: string[];
+  packingItemOverrides: Record<string, PackingItemOverride>;
+  packingOrder: string[];
   checkedPrepIds: string[];
   titipanItems: TitipanItem[];
   duaTitipanItems: DuaTitipanItem[];
