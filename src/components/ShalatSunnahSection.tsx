@@ -1,12 +1,43 @@
 import { useState } from 'react';
-import { CaretDown, Clock, MapPin } from '@phosphor-icons/react';
+import { BookOpen, CaretDown, Clock, MapPin } from '@phosphor-icons/react';
 import { TRIP_DAYS } from '../data/itinerary';
 import { SHALAT_SUNNAH_GUIDES } from '../data/shalatSunnah';
-import type { ShalatSunnahGuide } from '../types';
+import type { ShalatDoaScript, ShalatSunnahGuide } from '../types';
+
+type ScopeFilter = 'all' | 'trip' | 'daily-mosque' | 'occasional';
 
 interface ShalatSunnahSectionProps {
   activeDayIndex: number;
   arabicPx: number;
+}
+
+function DoaScriptBlock({ doa, arabicPx }: { doa: ShalatDoaScript; arabicPx: number }) {
+  return (
+    <div>
+      <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+        {doa.title}
+      </span>
+      <div className="mt-1.5 rounded-[14px] bg-[var(--color-surface-muted)] p-3.5">
+        <p
+          lang="ar"
+          dir="rtl"
+          style={{ fontSize: `${arabicPx}px` }}
+          className="arabic-text text-[var(--color-foreground)]"
+        >
+          {doa.arabic}
+        </p>
+      </div>
+      <p className="mt-2 text-[12px] font-semibold italic leading-relaxed text-[var(--color-foreground)]">
+        {doa.latin}
+      </p>
+      <p className="mt-0.5 text-[12px] font-medium leading-relaxed text-[var(--color-foreground-muted)]">
+        {doa.translation}
+      </p>
+      <p className="mt-1 text-[11px] font-semibold text-[var(--color-primary)]">
+        Basis: {doa.basis}
+      </p>
+    </div>
+  );
 }
 
 function ShalatGuideCard({
@@ -18,8 +49,11 @@ function ShalatGuideCard({
   arabicPx: number;
   defaultOpen?: boolean;
 }) {
+  const isFardhuKifayah = guide.cadenceBadge?.includes('Fardhu Kifayah') ?? false;
+
   return (
     <details
+      id={guide.id}
       open={defaultOpen}
       style={{ boxShadow: 'var(--elevation-level-1)' }}
       className="shalat-details rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface-card)]"
@@ -36,6 +70,21 @@ function ShalatGuideCard({
             <span className="text-[14px] font-bold leading-snug text-[var(--color-foreground)]">
               {guide.name}
             </span>
+            {guide.cadenceBadge && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                style={{
+                  backgroundColor: isFardhuKifayah
+                    ? 'var(--color-warning-subtle)'
+                    : 'var(--color-secondary)',
+                  color: isFardhuKifayah
+                    ? 'var(--color-warning)'
+                    : 'var(--color-foreground-muted)'
+                }}
+              >
+                {guide.cadenceBadge}
+              </span>
+            )}
             {guide.locationBadge && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-subtle)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
                 <MapPin size={10} weight="bold" aria-hidden="true" />
@@ -50,7 +99,7 @@ function ShalatGuideCard({
         </div>
       </summary>
 
-      <div className="space-y-3 border-t border-[var(--color-border)] px-4 pb-4 pt-3">
+      <div className="space-y-3.5 border-t border-[var(--color-border)] px-4 pb-4 pt-3">
         <div className="rounded-[14px] bg-[var(--color-secondary)] p-3">
           <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
             BEST TIME &amp; VIRTUE
@@ -62,6 +111,18 @@ function ShalatGuideCard({
             {guide.virtue}
           </p>
         </div>
+
+        {guide.fiqhNote && (
+          <div className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-warning-subtle)] p-3">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-warning)]">
+              <BookOpen size={12} weight="bold" aria-hidden="true" />
+              FIQH &amp; HADITH NOTE
+            </span>
+            <p className="mt-1 text-[12px] font-medium leading-relaxed text-[var(--color-foreground)]">
+              {guide.fiqhNote}
+            </p>
+          </div>
+        )}
 
         {/* Niat */}
         <div>
@@ -98,72 +159,65 @@ function ShalatGuideCard({
           </ol>
         </div>
 
-        {/* Post-Prayer Do'a */}
-        <div>
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
-            {guide.doa.title}
-          </span>
-          <div className="mt-1.5 rounded-[14px] bg-[var(--color-surface-muted)] p-3.5">
-            <p
-              lang="ar"
-              dir="rtl"
-              style={{ fontSize: `${arabicPx}px` }}
-              className="arabic-text text-[var(--color-foreground)]"
-            >
-              {guide.doa.arabic}
-            </p>
+        {/* Primary Du'a Script */}
+        <DoaScriptBlock doa={guide.doa} arabicPx={arabicPx} />
+
+        {/* Additional Du'a Scripts (e.g. Shalat Jenazah Takbir add-ons & closing du'a) */}
+        {guide.extraDoas && guide.extraDoas.length > 0 && (
+          <div className="space-y-3.5 border-t border-[var(--color-border)] pt-3">
+            {guide.extraDoas.map((extra, idx) => (
+              <DoaScriptBlock key={idx} doa={extra} arabicPx={arabicPx} />
+            ))}
           </div>
-          <p className="mt-2 text-[12px] font-semibold italic leading-relaxed text-[var(--color-foreground)]">
-            {guide.doa.latin}
-          </p>
-          <p className="mt-0.5 text-[12px] font-medium leading-relaxed text-[var(--color-foreground-muted)]">
-            {guide.doa.translation}
-          </p>
-          <p className="mt-1 text-[11px] font-semibold text-[var(--color-primary)]">
-            Basis: {guide.doa.basis}
-          </p>
-        </div>
+        )}
       </div>
     </details>
   );
 }
 
 export function ShalatSunnahSection({ activeDayIndex, arabicPx }: ShalatSunnahSectionProps) {
-  const [filterMode, setFilterMode] = useState<'today' | 'all'>('today');
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('all');
+  const [tripDayFilter, setTripDayFilter] = useState<'today' | 'all'>('today');
   const activeDay = TRIP_DAYS[activeDayIndex] ?? TRIP_DAYS[0];
 
-  const locationGuides =
-    filterMode === 'today'
-      ? SHALAT_SUNNAH_GUIDES.filter(
-          (g) => g.scope === 'location' && g.days.includes(activeDayIndex)
-        )
-      : SHALAT_SUNNAH_GUIDES.filter((g) => g.scope === 'location');
+  const tripAll = SHALAT_SUNNAH_GUIDES.filter((g) => g.scope === 'trip');
+  const tripVisible =
+    tripDayFilter === 'today' ? tripAll.filter((g) => g.days.includes(activeDayIndex)) : tripAll;
+  const dailyMosqueGuides = SHALAT_SUNNAH_GUIDES.filter((g) => g.scope === 'daily-mosque');
+  const occasionalGuides = SHALAT_SUNNAH_GUIDES.filter((g) => g.scope === 'occasional');
 
-  const generalGuides = SHALAT_SUNNAH_GUIDES.filter((g) => g.scope === 'general');
+  const showTrip = scopeFilter === 'all' || scopeFilter === 'trip';
+  const showDaily = scopeFilter === 'all' || scopeFilter === 'daily-mosque';
+  const showOccasional = scopeFilter === 'all' || scopeFilter === 'occasional';
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2" role="group" aria-label="Filter shalat sunnah">
+      {/* Section Filter Pills */}
+      <div
+        className="no-scrollbar flex gap-2 overflow-x-auto py-0.5"
+        role="group"
+        aria-label="Shalat section filter"
+      >
         {(
           [
-            { id: 'today', label: 'Selected Day' },
-            { id: 'all', label: 'All Prayers' }
+            { id: 'all', label: `All (${SHALAT_SUNNAH_GUIDES.length})` },
+            { id: 'trip', label: `Trip & Location (${tripAll.length})` },
+            { id: 'daily-mosque', label: `Daily & Mosque (${dailyMosqueGuides.length})` },
+            { id: 'occasional', label: `Occasional (${occasionalGuides.length})` }
           ] as const
         ).map((opt) => {
-          const active = filterMode === opt.id;
+          const active = scopeFilter === opt.id;
           return (
             <button
               key={opt.id}
               type="button"
-              onClick={() => setFilterMode(opt.id)}
+              onClick={() => setScopeFilter(opt.id)}
               aria-pressed={active}
-              className="min-h-[40px] cursor-pointer rounded-full border px-3.5 text-[12px] font-bold transition-colors"
+              className="flex min-h-[44px] shrink-0 cursor-pointer items-center rounded-full border px-3.5 text-[12px] font-bold transition-colors"
               style={{
-                backgroundColor: active
-                  ? 'var(--color-secondary)'
-                  : 'var(--color-surface-card)',
+                backgroundColor: active ? 'var(--color-primary)' : 'var(--color-surface-card)',
                 borderColor: active ? 'var(--color-primary)' : 'var(--color-border)',
-                color: 'var(--color-foreground)'
+                color: active ? 'var(--color-on-primary)' : 'var(--color-foreground)'
               }}
             >
               {opt.label}
@@ -172,59 +226,110 @@ export function ShalatSunnahSection({ activeDayIndex, arabicPx }: ShalatSunnahSe
         })}
       </div>
 
-      {/* Location / Trip-Specific Sunnah Prayers */}
-      <section className="space-y-2.5" aria-labelledby="shalat-location-heading">
-        <div className="px-1">
-          <h2
-            id="shalat-location-heading"
-            className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]"
-          >
-            {filterMode === 'today'
-              ? `Recommended for ${activeDay.shortLabel} (${activeDay.location})`
-              : 'Location & Trip Sunnah Prayers'}
-          </h2>
-        </div>
-
-        {locationGuides.length === 0 ? (
-          <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-center">
-            <p className="text-[13px] font-semibold text-[var(--color-foreground)]">
-              No location-specific prayer mapped to this day.
-            </p>
-            <button
-              type="button"
-              onClick={() => setFilterMode('all')}
-              className="mt-2.5 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] bg-[var(--color-secondary)] px-4 text-[12px] font-bold text-[var(--color-foreground)]"
+      {/* Group 1: Trip & Location Prayers */}
+      {showTrip && (
+        <section className="space-y-2.5" aria-labelledby="shalat-trip-heading">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <h2
+              id="shalat-trip-heading"
+              className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]"
             >
-              Show all location prayers
-            </button>
+              {tripDayFilter === 'today'
+                ? `Trip & Location · ${activeDay.shortLabel} (${tripVisible.length})`
+                : `Trip & Location (${tripAll.length})`}
+            </h2>
+
+            <div className="flex gap-1.5" role="group" aria-label="Filter trip prayers by day">
+              {(
+                [
+                  { id: 'today', label: 'Selected Day' },
+                  { id: 'all', label: 'All Days' }
+                ] as const
+              ).map((opt) => {
+                const active = tripDayFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTripDayFilter(opt.id)}
+                    aria-pressed={active}
+                    className="min-h-[34px] cursor-pointer rounded-full border px-3 text-[11px] font-bold transition-colors"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--color-secondary)'
+                        : 'var(--color-surface-card)',
+                      borderColor: active ? 'var(--color-primary)' : 'var(--color-border)',
+                      color: 'var(--color-foreground)'
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        ) : (
-          locationGuides.map((guide, index) => (
-            <ShalatGuideCard
-              key={guide.id}
-              guide={guide}
-              arabicPx={arabicPx}
-              defaultOpen={filterMode === 'today' && index === 0}
-            />
-          ))
-        )}
-      </section>
 
-      {/* General Daily Sunnah Prayers */}
-      <section className="space-y-2.5" aria-labelledby="shalat-general-heading">
-        <div className="px-1">
-          <h2
-            id="shalat-general-heading"
-            className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]"
-          >
-            Daily General Sunnah
-          </h2>
-        </div>
+          {tripVisible.length === 0 ? (
+            <div className="rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-center">
+              <p className="text-[13px] font-semibold text-[var(--color-foreground)]">
+                No location-specific prayer mapped to {activeDay.shortLabel}.
+              </p>
+              <button
+                type="button"
+                onClick={() => setTripDayFilter('all')}
+                className="mt-2.5 inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[12px] bg-[var(--color-secondary)] px-4 text-[12px] font-bold text-[var(--color-foreground)]"
+              >
+                Show all trip prayers
+              </button>
+            </div>
+          ) : (
+            tripVisible.map((guide, index) => (
+              <ShalatGuideCard
+                key={guide.id}
+                guide={guide}
+                arabicPx={arabicPx}
+                defaultOpen={scopeFilter !== 'all' && index === 0}
+              />
+            ))
+          )}
+        </section>
+      )}
 
-        {generalGuides.map((guide) => (
-          <ShalatGuideCard key={guide.id} guide={guide} arabicPx={arabicPx} />
-        ))}
-      </section>
+      {/* Group 2: Daily & Mosque Routine */}
+      {showDaily && (
+        <section className="space-y-2.5" aria-labelledby="shalat-daily-heading">
+          <div className="px-1">
+            <h2
+              id="shalat-daily-heading"
+              className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]"
+            >
+              Daily &amp; Mosque Routine ({dailyMosqueGuides.length})
+            </h2>
+          </div>
+
+          {dailyMosqueGuides.map((guide) => (
+            <ShalatGuideCard key={guide.id} guide={guide} arabicPx={arabicPx} />
+          ))}
+        </section>
+      )}
+
+      {/* Group 3: Occasional & Situational */}
+      {showOccasional && (
+        <section className="space-y-2.5" aria-labelledby="shalat-occasional-heading">
+          <div className="px-1">
+            <h2
+              id="shalat-occasional-heading"
+              className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]"
+            >
+              Occasional &amp; Situational ({occasionalGuides.length})
+            </h2>
+          </div>
+
+          {occasionalGuides.map((guide) => (
+            <ShalatGuideCard key={guide.id} guide={guide} arabicPx={arabicPx} />
+          ))}
+        </section>
+      )}
     </div>
   );
 }
