@@ -27,6 +27,11 @@ export function applyMetaColorScheme(stored: ColorScheme | null): void {
   if (meta) {
     meta.setAttribute('content', stored ?? 'light dark');
   }
+  const resolved = stored ?? getSystemScheme();
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', resolved === 'dark' ? '#111614' : '#164E3F');
+  }
 }
 
 /**

@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Check, ClipboardText, CircleNotch, Eye, PencilSimple, WarningCircle, WifiSlash } from '@phosphor-icons/react';
+import {
+  Check,
+  CircleNotch,
+  ClipboardText,
+  Eye,
+  PencilSimple,
+  Sparkle,
+  WarningCircle,
+  WifiSlash
+} from '@phosphor-icons/react';
 import { PACKING_CATEGORIES } from '../data/packing';
 import type {
   BulkParseResult,
   BulkParseTarget,
   PackingCategory
 } from '../types';
+import { parseNotesOffline } from '../utils/offlineNoteParser';
 import { RichDuaText } from '../utils/richText';
 import { ModalDialog } from './ModalDialog';
 
@@ -15,6 +25,7 @@ interface EditableDuaRow {
   requester: string;
   duaText: string;
   notes: string;
+  isSelf: boolean;
 }
 
 interface EditableTitipanRow {
@@ -37,8 +48,11 @@ interface EditablePackingRow {
 interface BulkImportModalProps {
   open: boolean;
   initialTarget: BulkParseTarget;
+  travelerName?: string;
   onClose: () => void;
-  onSaveDuaTitipan: (entries: Array<{ requester: string; duaText: string; notes?: string }>) => void;
+  onSaveDuaTitipan: (
+    entries: Array<{ requester: string; duaText: string; notes?: string; isSelf?: boolean }>
+  ) => void;
   onSaveTitipan: (
     entries: Array<{ requester: string; item: string; qty: string; notes?: string }>
   ) => void;
@@ -54,9 +68,13 @@ const TARGET_OPTIONS: Array<{ id: BulkParseTarget; label: string }> = [
   { id: 'packing', label: 'Packing' }
 ];
 
+const PERSONAL_DETECT_RE =
+  /^(?:me|myself|self|my\s+du'?a|personal|personal\s+note|saya|pribadi|diri\s+sendiri|catatan\s+pribadi|doa\s+pribadi|doaku)$/i;
+
 export function BulkImportModal({
   open,
   initialTarget,
+  travelerName,
   onClose,
   onSaveDuaTitipan,
   onSaveTitipan,
@@ -66,6 +84,8 @@ export function BulkImportModal({
   const [rawText, setRawText] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [canFallbackOffline, setCanFallbackOffline] = useState(false);
+  const [usedOfflineParser, setUsedOfflineParser] = useState(false);
   const [hasParsed, setHasParsed] = useState(false);
   const [duaRows, setDuaRows] = useState<EditableDuaRow[]>([]);
   const [editingDuaKeys, setEditingDuaKeys] = useState<Record<string, boolean>>({});
@@ -80,6 +100,7 @@ export function BulkImportModal({
     if (open) {
       setTarget(initialTarget);
       setErrorMsg('');
+      setCanFallbackOffline(false);
       setSavedSummary('');
       setEditingDuaKeys({});
       setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -97,12 +118,71 @@ export function BulkImportModal({
     };
   }, []);
 
+  const applyParsedResult = (data: Partial<BulkParseResult>, offline: boolean) => {
+    const stamp = Date.now();
+    const normTraveler = travelerName?.trim().toLowerCase() ?? '';
+    setEditingDuaKeys({});
+    setUsedOfflineParser(offline);
+    setCanFallbackOffline(false);
+    setErrorMsg('');
+    setDuaRows(
+      (Array.isArray(data.duaTitipan) ? data.duaTitipan : []).map((d, i) => {
+        const req = d.requester ?? '';
+        const detectedSelf =
+          d.isSelf === true ||
+          PERSONAL_DETECT_RE.test(req.trim()) ||
+          (normTraveler.length > 0 && req.trim().toLowerCase() === normTraveler);
+        return {
+          key: `pd-${stamp}-${i}`,
+          include: true,
+          requester: req,
+          duaText: d.duaText ?? '',
+          notes: d.notes ?? '',
+          isSelf: d.isSelf !== undefined ? d.isSelf : detectedSelf
+        };
+      })
+    );
+    setTitipanRows(
+      (Array.isArray(data.titipan) ? data.titipan : []).map((t, i) => ({
+        key: `pt-${stamp}-${i}`,
+        include: true,
+        requester: t.requester ?? '',
+        item: t.item ?? '',
+        qty: t.qty || '1',
+        notes: t.notes ?? ''
+      }))
+    );
+    setPackingRows(
+      (Array.isArray(data.packing) ? data.packing : []).map((p, i) => ({
+        key: `pp-${stamp}-${i}`,
+        include: true,
+        category: p.category,
+        label: p.label ?? '',
+        note: p.note ?? ''
+      }))
+    );
+    setHasParsed(true);
+  };
+
   const totalSelected =
-    duaRows.filter((r) => r.include && r.duaText.trim() && r.requester.trim()).length +
+    duaRows.filter(
+      (r) => r.include && r.duaText.trim() && (r.isSelf || r.requester.trim())
+    ).length +
     titipanRows.filter((r) => r.include && r.item.trim() && r.requester.trim()).length +
     packingRows.filter((r) => r.include && r.label.trim()).length;
 
   const totalFound = duaRows.length + titipanRows.length + packingRows.length;
+
+  const handleParseOffline = () => {
+    const trimmed = rawText.trim();
+    if (!trimmed) {
+      setErrorMsg('Paste your notes first before extracting items.');
+      return;
+    }
+    setSavedSummary('');
+    const result = parseNotesOffline(trimmed, target, travelerName);
+    applyParsedResult(result, true);
+  };
 
   const handleParse = async () => {
     const trimmed = rawText.trim();
@@ -111,12 +191,13 @@ export function BulkImportModal({
       return;
     }
     if (!isOnline) {
-      setErrorMsg('You are offline. Reconnect to parse notes via RouterPlex.');
+      handleParseOffline();
       return;
     }
 
     setLoading(true);
     setErrorMsg('');
+    setCanFallbackOffline(false);
     setSavedSummary('');
 
     try {
@@ -131,42 +212,14 @@ export function BulkImportModal({
 
       if (!res.ok) {
         setErrorMsg(data.error || `Parsing failed (HTTP ${res.status}).`);
+        setCanFallbackOffline(true);
         return;
       }
 
-      const stamp = Date.now();
-      setEditingDuaKeys({});
-      setDuaRows(
-        (Array.isArray(data.duaTitipan) ? data.duaTitipan : []).map((d, i) => ({
-          key: `pd-${stamp}-${i}`,
-          include: true,
-          requester: d.requester ?? '',
-          duaText: d.duaText ?? '',
-          notes: d.notes ?? ''
-        }))
-      );
-      setTitipanRows(
-        (Array.isArray(data.titipan) ? data.titipan : []).map((t, i) => ({
-          key: `pt-${stamp}-${i}`,
-          include: true,
-          requester: t.requester ?? '',
-          item: t.item ?? '',
-          qty: t.qty || '1',
-          notes: t.notes ?? ''
-        }))
-      );
-      setPackingRows(
-        (Array.isArray(data.packing) ? data.packing : []).map((p, i) => ({
-          key: `pp-${stamp}-${i}`,
-          include: true,
-          category: p.category,
-          label: p.label ?? '',
-          note: p.note ?? ''
-        }))
-      );
-      setHasParsed(true);
+      applyParsedResult(data, false);
     } catch {
-      setErrorMsg('Could not reach the server. Check your connection and retry.');
+      setErrorMsg('Could not reach the online parser right now.');
+      setCanFallbackOffline(true);
     } finally {
       setLoading(false);
     }
@@ -174,8 +227,13 @@ export function BulkImportModal({
 
   const handleSaveSelected = () => {
     const duaToSave = duaRows
-      .filter((r) => r.include && r.requester.trim() && r.duaText.trim())
-      .map((r) => ({ requester: r.requester, duaText: r.duaText, notes: r.notes || undefined }));
+      .filter((r) => r.include && r.duaText.trim() && (r.isSelf || r.requester.trim()))
+      .map((r) => ({
+        requester: r.isSelf ? r.requester.trim() || "My Du'a" : r.requester.trim(),
+        duaText: r.duaText,
+        notes: r.notes || undefined,
+        isSelf: r.isSelf
+      }));
 
     const titipanToSave = titipanRows
       .filter((r) => r.include && r.requester.trim() && r.item.trim())
@@ -206,6 +264,7 @@ export function BulkImportModal({
     setTitipanRows([]);
     setPackingRows([]);
     setHasParsed(false);
+    setUsedOfflineParser(false);
     setTimeout(() => {
       onClose();
     }, 900);
@@ -215,9 +274,9 @@ export function BulkImportModal({
     <ModalDialog open={open} title="Import from Notes" onClose={onClose}>
       <div className="space-y-3.5">
         {!isOnline && (
-          <div className="flex items-start gap-2 rounded-[12px] bg-[var(--color-warning-subtle)] p-3 text-[12px] font-semibold text-[var(--color-foreground)]">
-            <WifiSlash size={18} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
-            <span>You are currently offline. Note extraction requires internet access.</span>
+          <div className="flex items-start gap-2 rounded-[12px] bg-[var(--color-primary-subtle)] p-3 text-[12px] font-semibold text-[var(--color-foreground)]">
+            <WifiSlash size={18} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-primary)]" />
+            <span>Offline Mode: local parser active — no internet required.</span>
           </div>
         )}
 
@@ -276,7 +335,7 @@ export function BulkImportModal({
         <button
           type="button"
           onClick={() => void handleParse()}
-          disabled={loading || !isOnline}
+          disabled={loading}
           className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[var(--color-primary)] px-4 text-[14px] font-bold text-[var(--color-on-primary)] transition-opacity active:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? (
@@ -287,7 +346,7 @@ export function BulkImportModal({
           ) : (
             <>
               <ClipboardText size={18} weight="bold" aria-hidden="true" />
-              Parse Notes
+              {isOnline ? 'Parse Notes' : 'Parse Offline (Local)'}
             </>
           )}
         </button>
@@ -295,10 +354,22 @@ export function BulkImportModal({
         {errorMsg && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[12px] bg-[var(--color-warning-subtle)] p-3 text-[12px] font-semibold text-[var(--color-foreground)]"
+            className="space-y-2 rounded-[12px] bg-[var(--color-warning-subtle)] p-3 text-[12px] font-semibold text-[var(--color-foreground)]"
           >
-            <WarningCircle size={18} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
-            <span>{errorMsg}</span>
+            <div className="flex items-start gap-2">
+              <WarningCircle size={18} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--color-warning)]" />
+              <span>{errorMsg}</span>
+            </div>
+            {canFallbackOffline && (
+              <button
+                type="button"
+                onClick={handleParseOffline}
+                className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)] active:opacity-80"
+              >
+                <WifiSlash size={15} weight="bold" aria-hidden="true" />
+                Parse Locally Offline
+              </button>
+            )}
           </div>
         )}
 
@@ -320,9 +391,16 @@ export function BulkImportModal({
 
         {totalFound > 0 && (
           <div className="space-y-3 border-t border-[var(--color-border)] pt-3">
-            <h2 className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
-              Review Extracted Items ({totalSelected} selected)
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+                Review Extracted Items ({totalSelected} selected)
+              </h2>
+              {usedOfflineParser && (
+                <span className="rounded-full bg-[var(--color-secondary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-foreground-muted)]">
+                  Parsed locally
+                </span>
+              )}
+            </div>
 
             {duaRows.length > 0 && (
               <div className="space-y-2">
@@ -338,9 +416,14 @@ export function BulkImportModal({
                   return (
                     <div
                       key={row.key}
-                      className="space-y-2.5 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-3"
+                      className="space-y-2.5 rounded-[14px] border border-[var(--color-border)] p-3"
+                      style={{
+                        backgroundColor: row.isSelf
+                          ? 'var(--color-primary-subtle)'
+                          : 'var(--color-surface-muted)'
+                      }}
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <label
                           htmlFor={includeId}
                           className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 text-[12px] font-bold text-[var(--color-foreground)]"
@@ -356,8 +439,34 @@ export function BulkImportModal({
                             }
                             className="h-4 w-4 accent-[var(--color-primary)]"
                           />
-                          Include this du&apos;a request
+                          Include
                         </label>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDuaRows((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, isSelf: !r.isSelf } : r))
+                            )
+                          }
+                          aria-pressed={row.isSelf}
+                          className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1 rounded-full border px-3 text-[11px] font-bold transition-colors"
+                          style={{
+                            backgroundColor: row.isSelf
+                              ? 'var(--color-primary)'
+                              : 'var(--color-surface-card)',
+                            borderColor: row.isSelf
+                              ? 'var(--color-primary)'
+                              : 'var(--color-border)',
+                            color: row.isSelf
+                              ? 'var(--color-on-primary)'
+                              : 'var(--color-foreground)'
+                          }}
+                        >
+                          <Sparkle size={12} weight="fill" aria-hidden="true" />
+                          My Du&apos;a
+                        </button>
+
                         <button
                           type="button"
                           onClick={() =>
@@ -367,7 +476,7 @@ export function BulkImportModal({
                             }))
                           }
                           aria-pressed={isEditing}
-                          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)] transition-colors"
+                          className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3 text-[12px] font-bold text-[var(--color-foreground)] transition-colors"
                         >
                           {isEditing ? (
                             <>
@@ -447,9 +556,22 @@ export function BulkImportModal({
                         </div>
                       ) : (
                         <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-3">
-                          <p className="text-[12px] font-bold text-[var(--color-foreground)]">
-                            From: {row.requester || 'Unknown'}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {row.isSelf && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-on-primary)]">
+                                <Sparkle size={10} weight="fill" aria-hidden="true" />
+                                My Du&apos;a
+                              </span>
+                            )}
+                            <p className="text-[12px] font-bold text-[var(--color-foreground)]">
+                              {row.isSelf
+                                ? row.requester.trim() &&
+                                  !PERSONAL_DETECT_RE.test(row.requester.trim())
+                                  ? row.requester
+                                  : "Personal Du'a"
+                                : `From: ${row.requester || 'Unknown'}`}
+                            </p>
+                          </div>
                           <RichDuaText text={row.duaText} className="mt-1.5" />
                           {row.notes && (
                             <p className="mt-2 border-t border-[var(--color-border)] pt-1.5 text-[11px] font-medium text-[var(--color-foreground-muted)]">

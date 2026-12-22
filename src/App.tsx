@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { DeviceMobile, DownloadSimple, FloppyDisk, Moon, Sun, X } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  DeviceMobile,
+  DownloadSimple,
+  FloppyDisk,
+  Moon,
+  Sun,
+  WifiSlash,
+  X
+} from '@phosphor-icons/react';
 import { BackupModal } from './components/BackupModal';
 import { BulkImportModal } from './components/BulkImportModal';
 import { DuaTab } from './components/DuaTab';
@@ -42,19 +50,24 @@ export function App() {
     togglePackingItem,
     addCustomPackingItem,
     addBulkCustomPacking,
-    removeCustomPackingItem,
+    editPackingItem,
+    deletePackingItem,
+    restoreDefaultPackingItems,
+    reorderPackingItems,
     addTitipanItem,
     addBulkTitipan,
     editTitipanItem,
     toggleTitipanBought,
     toggleTitipanPacked,
     deleteTitipanItem,
+    reorderTitipanItems,
     addDuaTitipanItem,
     addBulkDuaTitipan,
     editDuaTitipanItem,
     toggleDuaTitipanPrayed,
     resetAllDuaTitipanChecks,
     deleteDuaTitipanItem,
+    reorderDuaTitipanItems,
     stepArabicFont,
     incrementTawaf,
     resetTawaf,
@@ -79,6 +92,9 @@ export function App() {
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [scheme, setScheme] = useState<ColorScheme>(() => getResolvedScheme());
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
   const [standalone, setStandalone] = useState(() => isStandaloneMode());
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installState, setInstallState] = useState<'idle' | 'accepted' | 'dismissed'>('idle');
@@ -95,11 +111,30 @@ export function App() {
   const astPeriod = getAstPeriod(nowMs);
   const platform = detectInstallPlatform();
 
+  const modifiedDefaultPackingCount = useMemo(
+    () => ({
+      deleted: state.deletedSeedPackingIds.length,
+      edited: Object.keys(state.packingItemOverrides).length
+    }),
+    [state.deletedSeedPackingIds, state.packingItemOverrides]
+  );
+
   useEffect(() => {
     const id = setInterval(() => {
       setNowMs(Date.now());
     }, 15_000);
     return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
   useEffect(() => {
@@ -202,20 +237,33 @@ export function App() {
       >
         {/* Compact Top Utility Strip */}
         <div className="mb-3 flex items-center justify-between gap-2">
-          <div
-            aria-label="Dual timezone clock"
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3.5 text-[11px] font-bold tabular-nums"
-          >
-            <span className="text-[var(--color-foreground-muted)]">WIB</span>
-            <span className="text-[var(--color-foreground)]">{clock.wib}</span>
-            <span aria-hidden="true" className="text-[var(--color-border)]">
-              |
-            </span>
-            <span className="text-[var(--color-primary)]">AST</span>
-            <span className="text-[var(--color-foreground)]">{clock.ast}</span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <div
+              aria-label="Dual timezone clock"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-card)] px-3.5 text-[11px] font-bold tabular-nums"
+            >
+              <span className="text-[var(--color-foreground-muted)]">WIB</span>
+              <span className="text-[var(--color-foreground)]">{clock.wib}</span>
+              <span aria-hidden="true" className="text-[var(--color-border)]">
+                |
+              </span>
+              <span className="text-[var(--color-primary)]">AST</span>
+              <span className="text-[var(--color-foreground)]">{clock.ast}</span>
+            </div>
+
+            {!isOnline && (
+              <span
+                role="status"
+                aria-label="Offline mode active"
+                className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-full bg-[var(--color-warning-subtle)] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--color-warning)]"
+              >
+                <WifiSlash size={12} weight="bold" aria-hidden="true" />
+                Offline
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={handleToggleScheme}
@@ -293,6 +341,7 @@ export function App() {
             <ItineraryTab
               travelerName={state.travelerName}
               selectedDayIndex={selectedDayIndex}
+              nowMs={nowMs}
               onSelectDay={setSelectedDayIndex}
               checkedPrepIds={state.checkedPrepIds}
               onTogglePrep={togglePrepTask}
@@ -305,9 +354,14 @@ export function App() {
               travelerName={state.travelerName}
               checkedIds={state.checkedPackingIds}
               customItems={state.customPackingItems}
+              deletedSeedIds={state.deletedSeedPackingIds}
+              itemOverrides={state.packingItemOverrides}
+              itemOrder={state.packingOrder}
               onToggleItem={togglePackingItem}
               onAddCustomItem={addCustomPackingItem}
-              onRemoveCustomItem={removeCustomPackingItem}
+              onEditItem={editPackingItem}
+              onDeleteItem={deletePackingItem}
+              onReorderItems={reorderPackingItems}
               onOpenBulkImport={() => setBulkImportTarget('packing')}
             />
           )}
@@ -321,12 +375,14 @@ export function App() {
               onToggleBought={toggleTitipanBought}
               onTogglePacked={toggleTitipanPacked}
               onDelete={deleteTitipanItem}
+              onReorder={reorderTitipanItems}
               duaItems={state.duaTitipanItems}
               onAddDua={addDuaTitipanItem}
               onEditDua={editDuaTitipanItem}
               onToggleDuaPrayed={toggleDuaTitipanPrayed}
               onResetAllDuaChecks={resetAllDuaTitipanChecks}
               onDeleteDua={deleteDuaTitipanItem}
+              onReorderDua={reorderDuaTitipanItems}
               onOpenBulkImportOlehOleh={() => setBulkImportTarget('oleh-oleh')}
               onOpenBulkImportDuaTitipan={() => setBulkImportTarget('dua-titipan')}
             />
@@ -356,6 +412,7 @@ export function App() {
               onToggleDuaTitipanPrayed={toggleDuaTitipanPrayed}
               onResetAllDuaTitipanChecks={resetAllDuaTitipanChecks}
               onDeleteDuaTitipan={deleteDuaTitipanItem}
+              onReorderDuaTitipan={reorderDuaTitipanItems}
               onOpenBulkImportDuaTitipan={() => setBulkImportTarget('dua-titipan')}
               highlightId={highlightDuaId}
               onClearHighlight={handleClearHighlight}
@@ -373,6 +430,8 @@ export function App() {
         onUpdateName={setTravelerName}
         isStandalone={standalone}
         onOpenInstallGuide={() => setInstallGuideOpen(true)}
+        modifiedDefaultPackingCount={modifiedDefaultPackingCount}
+        onRestoreDefaultPacking={restoreDefaultPackingItems}
         exportJson={exportJson}
         importJson={importJson}
       />
@@ -380,6 +439,7 @@ export function App() {
       <BulkImportModal
         open={bulkImportTarget !== null}
         initialTarget={bulkImportTarget ?? 'auto'}
+        travelerName={state.travelerName}
         onClose={() => setBulkImportTarget(null)}
         onSaveDuaTitipan={addBulkDuaTitipan}
         onSaveTitipan={addBulkTitipan}

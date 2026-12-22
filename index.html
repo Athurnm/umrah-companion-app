@@ -13,9 +13,18 @@
       } catch (e) {}
     </script>
     <meta name="theme-color" content="#164E3F" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Umrah" />
+    <script>
+      try {
+        var scheme = localStorage.getItem('color-scheme');
+        var isDark = scheme === 'dark' || (!scheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var tc = document.querySelector('meta[name="theme-color"]');
+        if (tc) tc.setAttribute('content', isDark ? '#111614' : '#164E3F');
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Umrah Companion</title>

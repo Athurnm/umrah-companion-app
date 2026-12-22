@@ -51,6 +51,20 @@ body {
   outline-offset: 2px;
 }
 
+button,
+a,
+summary,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+.reorder-dragging {
+  opacity: 0.96;
+  cursor: grabbing;
+}
+
 @font-face {
   font-family: "Digital Khatt V2";
   src: url("/fonts/DigitalKhattV2.otf") format("opentype");
